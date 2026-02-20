@@ -1,118 +1,255 @@
 import { createFileRoute } from '@tanstack/react-router';
 import {
+  GitBranch,
+  Clock,
   Zap,
-  Server,
-  Route as RouteIcon,
-  Shield,
-  Waves,
-  Sparkles,
+  Plus,
+  ChevronRight,
+  Circle,
 } from 'lucide-react';
 
-export const Route = createFileRoute('/')({ component: App });
+export const Route = createFileRoute('/')({ component: StacksPage });
 
-function App() {
-  const features = [
-    {
-      icon: <Zap className="w-12 h-12 text-cyan-400" />,
-      title: 'Powerful Server Functions',
-      description:
-        'Write server-side code that seamlessly integrates with your client components. Type-safe, secure, and simple.',
-    },
-    {
-      icon: <Server className="w-12 h-12 text-cyan-400" />,
-      title: 'Flexible Server Side Rendering',
-      description:
-        'Full-document SSR, streaming, and progressive enhancement out of the box. Control exactly what renders where.',
-    },
-    {
-      icon: <RouteIcon className="w-12 h-12 text-cyan-400" />,
-      title: 'API Routes',
-      description:
-        'Build type-safe API endpoints alongside your application. No separate backend needed.',
-    },
-    {
-      icon: <Shield className="w-12 h-12 text-cyan-400" />,
-      title: 'Strongly Typed Everything',
-      description:
-        'End-to-end type safety from server to client. Catch errors before they reach production.',
-    },
-    {
-      icon: <Waves className="w-12 h-12 text-cyan-400" />,
-      title: 'Full Streaming Support',
-      description:
-        'Stream data from server to client progressively. Perfect for AI applications and real-time updates.',
-    },
-    {
-      icon: <Sparkles className="w-12 h-12 text-cyan-400" />,
-      title: 'Next Generation Ready',
-      description:
-        'Built from the ground up for modern web applications. Deploy anywhere JavaScript runs.',
-    },
-  ];
+type StackStatus = 'ready' | 'provisioning' | 'stopped' | 'failed';
+
+interface Stack {
+  id: string;
+  name: string;
+  repo: string;
+  branch: string;
+  status: StackStatus;
+  lastDeploy: string;
+  instances: number;
+  ttl: string;
+  services: string[];
+}
+
+const mockStacks: Stack[] = [
+  {
+    id: '1',
+    name: 'api-platform',
+    repo: 'acme/api-platform',
+    branch: 'main',
+    status: 'ready',
+    lastDeploy: '12 min ago',
+    instances: 2,
+    ttl: '2h',
+    services: ['api', 'postgres', 'redis'],
+  },
+  {
+    id: '2',
+    name: 'web-frontend',
+    repo: 'acme/web-frontend',
+    branch: 'main',
+    status: 'provisioning',
+    lastDeploy: '3 min ago',
+    instances: 1,
+    ttl: '1h',
+    services: ['web'],
+  },
+  {
+    id: '3',
+    name: 'data-pipeline',
+    repo: 'acme/data-pipeline',
+    branch: 'dev',
+    status: 'stopped',
+    lastDeploy: '2 days ago',
+    instances: 0,
+    ttl: '4h',
+    services: ['worker', 'postgres'],
+  },
+];
+
+const statusConfig: Record<
+  StackStatus,
+  { label: string; dot: string; text: string }
+> = {
+  ready: {
+    label: 'ready',
+    dot: 'bg-fern-400',
+    text: 'text-fern-400',
+  },
+  provisioning: {
+    label: 'provisioning',
+    dot: 'bg-dry-sage-400',
+    text: 'text-dry-sage-400',
+  },
+  stopped: {
+    label: 'stopped',
+    dot: 'bg-dust-grey-600',
+    text: 'text-dust-grey-500',
+  },
+  failed: {
+    label: 'failed',
+    dot: 'bg-red-500',
+    text: 'text-red-400',
+  },
+};
+
+function StatusBadge({ status }: { status: StackStatus }) {
+  const cfg = statusConfig[status];
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 text-xs font-medium ${cfg.text}`}
+    >
+      <span
+        className={`w-1.5 h-1.5 rounded-full ${cfg.dot} ${status === 'provisioning' ? 'animate-pulse' : ''}`}
+      />
+      {cfg.label}
+    </span>
+  );
+}
+
+function StackRow({ stack }: { stack: Stack }) {
+  return (
+    <div className="group flex items-center gap-4 px-4 py-3.5 rounded-lg border border-dust-grey-800 bg-dust-grey-900/40 hover:bg-dust-grey-900/80 hover:border-dust-grey-700 transition-all cursor-pointer">
+      {/* Name + repo */}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-semibold text-dust-grey-100 truncate">
+            {stack.name}
+          </span>
+          <span className="hidden sm:flex items-center gap-1 text-xs text-dust-grey-500">
+            <GitBranch size={11} />
+            {stack.branch}
+          </span>
+        </div>
+        <p className="text-xs text-dust-grey-500 mt-0.5 truncate">
+          {stack.repo}
+        </p>
+      </div>
+
+      {/* Services */}
+      <div className="hidden md:flex items-center gap-1 flex-shrink-0">
+        {stack.services.map((s) => (
+          <span
+            key={s}
+            className="px-1.5 py-0.5 text-xs rounded bg-dust-grey-800 text-dust-grey-400 border border-dust-grey-700"
+          >
+            {s}
+          </span>
+        ))}
+      </div>
+
+      {/* Status */}
+      <div className="w-28 flex-shrink-0">
+        <StatusBadge status={stack.status} />
+      </div>
+
+      {/* Instances */}
+      <div className="hidden sm:flex items-center gap-1.5 w-20 flex-shrink-0">
+        <Zap size={12} className="text-dust-grey-600" />
+        <span className="text-xs text-dust-grey-400">
+          {stack.instances} {stack.instances === 1 ? 'instance' : 'instances'}
+        </span>
+      </div>
+
+      {/* Last deploy */}
+      <div className="hidden sm:flex items-center gap-1.5 w-28 flex-shrink-0">
+        <Clock size={12} className="text-dust-grey-600" />
+        <span className="text-xs text-dust-grey-500">{stack.lastDeploy}</span>
+      </div>
+
+      <ChevronRight
+        size={14}
+        className="text-dust-grey-700 group-hover:text-dust-grey-500 transition-colors flex-shrink-0"
+      />
+    </div>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div className="flex flex-col items-center justify-center py-20 text-center">
+      <div className="w-12 h-12 rounded-xl bg-dust-grey-900 border border-dust-grey-800 flex items-center justify-center mb-4">
+        <Circle size={20} className="text-dust-grey-700" />
+      </div>
+      <p className="text-sm font-medium text-dust-grey-400 mb-1">
+        No stacks yet
+      </p>
+      <p className="text-xs text-dust-grey-600 max-w-xs">
+        Create a stack template to define a reusable project environment for
+        your AI agents.
+      </p>
+      <button className="mt-5 flex items-center gap-1.5 px-4 py-2 text-xs rounded-lg bg-pine-teal-700 hover:bg-pine-teal-600 text-pine-teal-50 transition-colors font-medium">
+        <Plus size={13} />
+        Create your first stack
+      </button>
+    </div>
+  );
+}
+
+function StacksPage() {
+  const stacks = mockStacks;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900">
-      <section className="relative py-20 px-6 text-center overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-r from-cyan-500/10 via-blue-500/10 to-purple-500/10"></div>
-        <div className="relative max-w-5xl mx-auto">
-          <div className="flex items-center justify-center gap-6 mb-6">
-            <img
-              src="/tanstack-circle-logo.png"
-              alt="TanStack Logo"
-              className="w-24 h-24 md:w-32 md:h-32"
-            />
-            <h1 className="text-6xl md:text-7xl font-black text-white [letter-spacing:-0.08em]">
-              <span className="text-gray-300">TANSTACK</span>{' '}
-              <span className="bg-gradient-to-r from-cyan-400 to-blue-400 bg-clip-text text-transparent">
-                START
-              </span>
+    <div className="min-h-screen bg-dust-grey-950 text-dust-grey-100">
+      <main className="max-w-5xl mx-auto px-6 py-10">
+        {/* Page header */}
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <h1 className="text-lg font-semibold text-dust-grey-100 tracking-tight">
+              Stacks
             </h1>
-          </div>
-          <p className="text-2xl md:text-3xl text-gray-300 mb-4 font-light">
-            The framework for next generation AI applications
-          </p>
-          <p className="text-lg text-gray-400 max-w-3xl mx-auto mb-8">
-            Full-stack framework powered by TanStack Router for React and Solid.
-            Build modern applications with server functions, streaming, and type
-            safety.
-          </p>
-          <div className="flex flex-col items-center gap-4">
-            <a
-              href="https://tanstack.com/start"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-8 py-3 bg-cyan-500 hover:bg-cyan-600 text-white font-semibold rounded-lg transition-colors shadow-lg shadow-cyan-500/50"
-            >
-              Documentation
-            </a>
-            <p className="text-gray-400 text-sm mt-2">
-              Begin your TanStack Start journey by editing{' '}
-              <code className="px-2 py-1 bg-slate-700 rounded text-cyan-400">
-                /src/routes/index.tsx
-              </code>
+            <p className="text-xs text-dust-grey-500 mt-0.5">
+              Reusable environment templates for AI agent workspaces
             </p>
           </div>
+          <button className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md bg-pine-teal-700 hover:bg-pine-teal-600 text-pine-teal-50 transition-colors font-medium">
+            <Plus size={13} />
+            New Stack
+          </button>
         </div>
-      </section>
 
-      <section className="py-16 px-6 max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {features.map((feature, index) => (
-            <div
-              key={index}
-              className="bg-slate-800/50 backdrop-blur-sm border border-slate-700 rounded-xl p-6 hover:border-cyan-500/50 transition-all duration-300 hover:shadow-lg hover:shadow-cyan-500/10"
-            >
-              <div className="mb-4">{feature.icon}</div>
-              <h3 className="text-xl font-semibold text-white mb-3">
-                {feature.title}
-              </h3>
-              <p className="text-gray-400 leading-relaxed">
-                {feature.description}
-              </p>
+        {/* Table header */}
+        {stacks.length > 0 && (
+          <div className="flex items-center gap-4 px-4 mb-2">
+            <div className="flex-1">
+              <span className="text-xs font-medium text-dust-grey-600 uppercase tracking-wider">
+                name
+              </span>
             </div>
-          ))}
+            <div className="hidden md:block w-36">
+              <span className="text-xs font-medium text-dust-grey-600 uppercase tracking-wider">
+                services
+              </span>
+            </div>
+            <div className="w-28">
+              <span className="text-xs font-medium text-dust-grey-600 uppercase tracking-wider">
+                status
+              </span>
+            </div>
+            <div className="hidden sm:block w-20">
+              <span className="text-xs font-medium text-dust-grey-600 uppercase tracking-wider">
+                instances
+              </span>
+            </div>
+            <div className="hidden sm:block w-28">
+              <span className="text-xs font-medium text-dust-grey-600 uppercase tracking-wider">
+                last deploy
+              </span>
+            </div>
+            <div className="w-4" />
+          </div>
+        )}
+
+        {/* Stack rows */}
+        <div className="flex flex-col gap-2">
+          {stacks.length === 0 ? (
+            <EmptyState />
+          ) : (
+            stacks.map((stack) => <StackRow key={stack.id} stack={stack} />)
+          )}
         </div>
-      </section>
+
+        {/* Summary footer */}
+        {stacks.length > 0 && (
+          <p className="text-xs text-dust-grey-700 mt-6">
+            {stacks.length} stack{stacks.length !== 1 ? 's' : ''} &middot;{' '}
+            {stacks.reduce((acc, s) => acc + s.instances, 0)} active instances
+          </p>
+        )}
+      </main>
     </div>
   );
 }

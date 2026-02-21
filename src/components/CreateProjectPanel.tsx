@@ -284,7 +284,7 @@ export default function CreateProjectPanel({
           <div className="flex items-center justify-end gap-2 pt-1">
             <Button
               type="button"
-              variant="outline"
+              variant="outline-dark"
               size="sm"
               onClick={closePanel}
               disabled={isSubmitting}

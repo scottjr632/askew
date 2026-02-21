@@ -10,7 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Await } from '@tanstack/react-router';
+import { Await, useNavigate } from '@tanstack/react-router';
 import { ChevronRight, Circle, Plus } from 'lucide-react';
 
 type ProjectsPromise = ReturnType<typeof getProjects>;
@@ -121,8 +121,29 @@ function ProjectsTableHeader() {
 }
 
 function ProjectRow({ project }: { project: Project }) {
+  const navigate = useNavigate();
+
+  function openProject() {
+    void navigate({
+      to: '/projects/$projectId',
+      params: {
+        projectId: String(project.id),
+      },
+    });
+  }
+
   return (
-    <TableRow className="group border-dust-grey-800 cursor-pointer hover:bg-dust-grey-900/80">
+    <TableRow
+      className="group border-dust-grey-800 cursor-pointer hover:bg-dust-grey-900/80"
+      onClick={openProject}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          openProject();
+        }
+      }}
+      tabIndex={0}
+    >
       <TableCell className="px-4 py-3.5">
         <span className="text-sm font-semibold text-dust-grey-100 truncate block">
           {project.name}

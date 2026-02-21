@@ -13,6 +13,9 @@ const createProjectSchema = z.object({
 const inspectGitHubRepoSchema = z.object({
   githubRepo: githubRepoSchema,
 });
+const getProjectByIdSchema = z.object({
+  id: z.number().int().positive(),
+});
 
 export const getProjects = createServerFn({ method: 'GET' }).handler(
   async () => {
@@ -22,6 +25,16 @@ export const getProjects = createServerFn({ method: 'GET' }).handler(
     return projects;
   },
 );
+
+export const getProjectById = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => getProjectByIdSchema.parse(data))
+  .handler(async ({ data }) => {
+    const project = await db.query.projectsTable.findFirst({
+      where: eq(projectsTable.id, data.id),
+    });
+
+    return project ?? null;
+  });
 
 export const inspectGitHubRepo = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => inspectGitHubRepoSchema.parse(data))

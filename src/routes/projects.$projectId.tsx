@@ -1,17 +1,29 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   createRailwayProjectForProject,
   getProjectById,
 } from '@/server/server-fns/projects';
+import {
+  createStackForProject,
+  getRailwayEnvironmentsForProject,
+  getStackPreviewForProject,
+  getStacksForProject,
+} from '@/server/server-fns/stacks';
+import { cn } from '@/lib/utils';
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import {
   AlertCircle,
   ArrowLeft,
+  ChevronUp,
   FolderKanban,
   Github,
+  Layers,
   LoaderCircle,
+  Plus,
   Train,
 } from 'lucide-react';
 
@@ -28,19 +40,79 @@ export const Route = createFileRoute('/projects/$projectId')({
       },
     });
 
-    return { project };
+    if (!project) {
+      return {
+        project: null,
+        stacks: [],
+        railwayEnvironments: [],
+        stackPreview: null,
+      };
+    }
+
+    const stacks = await getStacksForProject({
+      data: {
+        projectId,
+      },
+    });
+
+    const railwayEnvironments = project.railwayProjectID
+      ? await getRailwayEnvironmentsForProject({
+          data: {
+            projectId,
+          },
+        })
+      : [];
+
+    const stackPreview = await getStackPreviewForProject({
+      data: {
+        projectId,
+      },
+    });
+
+    return { project, stacks, railwayEnvironments, stackPreview };
   },
   component: ProjectDetailPage,
 });
 
 function ProjectDetailPage() {
-  const { project } = Route.useLoaderData();
+  const { project, stacks, railwayEnvironments, stackPreview } =
+    Route.useLoaderData();
+  const stackPreviewError =
+    stackPreview && 'error' in stackPreview ? stackPreview.error : null;
+  const stackPreviewData =
+    stackPreview && !('error' in stackPreview) ? stackPreview : null;
   const router = useRouter();
   const [isCreatingRailwayProject, setIsCreatingRailwayProject] =
     useState(false);
   const [createRailwayError, setCreateRailwayError] = useState<string | null>(
     null,
   );
+  const [stackName, setStackName] = useState(project?.askewStack ?? '');
+  const [environmentMode, setEnvironmentMode] = useState<'new' | 'existing'>(
+    'new',
+  );
+  const [selectedEnvironmentId, setSelectedEnvironmentId] = useState<
+    string | undefined
+  >(railwayEnvironments[0]?.id);
+  const [isCreatingStack, setIsCreatingStack] = useState(false);
+  const [createStackError, setCreateStackError] = useState<string | null>(null);
+  const [isCreateFormOpen, setIsCreateFormOpen] = useState(false);
+
+  useEffect(() => {
+    if (!railwayEnvironments.length) {
+      setSelectedEnvironmentId(undefined);
+      return;
+    }
+
+    if (
+      !selectedEnvironmentId ||
+      !railwayEnvironments.some(
+        (environment) => environment.id === selectedEnvironmentId,
+      )
+    ) {
+      setSelectedEnvironmentId(railwayEnvironments[0].id);
+    }
+  }, [railwayEnvironments, selectedEnvironmentId]);
 
   async function onCreateRailwayProject() {
     if (!project) {
@@ -65,8 +137,36 @@ function ProjectDetailPage() {
     }
   }
 
+  async function onCreateStack(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!project) {
+      return;
+    }
+
+    setCreateStackError(null);
+    setIsCreatingStack(true);
+
+    try {
+      await createStackForProject({
+        data: {
+          projectId: project.id,
+          name: stackName.trim() ? stackName : undefined,
+          environmentMode,
+          environmentId:
+            environmentMode === 'existing' ? selectedEnvironmentId : undefined,
+        },
+      });
+      setIsCreateFormOpen(false);
+      await router.invalidate();
+    } catch (error) {
+      setCreateStackError(getErrorMessage(error));
+    } finally {
+      setIsCreatingStack(false);
+    }
+  }
+
   return (
-    <div className="min-h-screen bg-dust-grey-950 text-dust-grey-100">
+    <div>
       <main className="max-w-5xl mx-auto px-6 py-10">
         <div className="mb-6">
           <Button asChild size="xs" variant="ghost">
@@ -80,7 +180,8 @@ function ProjectDetailPage() {
         {!project ? (
           <NotFoundState />
         ) : (
-          <section className="space-y-6">
+          <section className="space-y-8">
+            {/* --- Header --- */}
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs uppercase tracking-wider text-dust-grey-600">
@@ -89,6 +190,18 @@ function ProjectDetailPage() {
                 <h1 className="text-2xl font-semibold tracking-tight text-dust-grey-100 mt-1">
                   {project.name}
                 </h1>
+                <div className="flex items-center gap-3 mt-2">
+                  {project.githubRepo ? (
+                    <span className="font-mono text-xs text-dust-grey-500">
+                      {project.githubRepo}
+                    </span>
+                  ) : null}
+                  {project.askewStack ? (
+                    <span className="text-xs text-dust-grey-600">
+                      {project.askewStack}
+                    </span>
+                  ) : null}
+                </div>
               </div>
               <div className="flex items-center gap-2 pt-4">
                 {project.githubRepo ? (
@@ -118,46 +231,42 @@ function ProjectDetailPage() {
               </div>
             </div>
 
+            {/* --- Project details --- */}
             <Card className="border-dust-grey-800 bg-dust-grey-900/40 py-0 shadow-none">
               <CardContent className="p-0 divide-y divide-dust-grey-800">
-                <FieldGroup label="Source">
-                  <FieldRow label="GitHub repo">
-                    {project.githubRepo ? (
+                <div className="grid sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-dust-grey-800">
+                  <FieldGroup label="Configuration">
+                    <FieldRow label="Dev service">
                       <span className="font-mono text-sm text-dust-grey-200">
-                        {project.githubRepo}
-                      </span>
-                    ) : (
-                      <span className="text-sm text-dust-grey-600">—</span>
-                    )}
-                  </FieldRow>
-                  <FieldRow label="Askew stack">
-                    <span className="text-sm text-dust-grey-200">
-                      {project.askewStack ?? '—'}
-                    </span>
-                  </FieldRow>
-                </FieldGroup>
-
-                <FieldGroup label="Configuration">
-                  <FieldRow label="Dev service">
-                    <span className="font-mono text-sm text-dust-grey-200">
-                      {project.devService ?? '—'}
-                    </span>
-                  </FieldRow>
-                  <FieldRow label="Agent">
-                    <span className="text-sm text-dust-grey-200">
-                      {project.agent ?? '—'}
-                    </span>
-                  </FieldRow>
-                </FieldGroup>
-
-                <FieldGroup label="Infrastructure">
-                  {project.railwayProjectID ? (
-                    <FieldRow label="Railway project">
-                      <span className="font-mono text-sm text-dust-grey-200">
-                        {project.railwayProjectID}
+                        {project.devService ?? '—'}
                       </span>
                     </FieldRow>
-                  ) : (
+                    <FieldRow label="Agent">
+                      <span className="text-sm text-dust-grey-200">
+                        {project.agent ?? '—'}
+                      </span>
+                    </FieldRow>
+                  </FieldGroup>
+
+                  <FieldGroup label="Infrastructure">
+                    {project.railwayProjectID ? (
+                      <FieldRow label="Railway project">
+                        <span className="font-mono text-sm text-dust-grey-200 truncate block max-w-48">
+                          {project.railwayProjectID}
+                        </span>
+                      </FieldRow>
+                    ) : (
+                      <FieldRow label="Railway project">
+                        <span className="text-sm text-dust-grey-600">
+                          Not linked
+                        </span>
+                      </FieldRow>
+                    )}
+                  </FieldGroup>
+                </div>
+
+                {!project.railwayProjectID ? (
+                  <div className="px-5 py-4">
                     <div className="rounded-md border border-dashed border-dust-grey-700 bg-dust-grey-900/60 px-4 py-4">
                       <div className="flex items-center justify-between gap-4">
                         <div>
@@ -165,8 +274,7 @@ function ProjectDetailPage() {
                             Railway project required
                           </p>
                           <p className="text-xs text-dust-grey-500 mt-0.5">
-                            A Railway project is needed before you can create a
-                            stack.
+                            Create a Railway project before deploying stacks.
                           </p>
                         </div>
                         <Button
@@ -183,11 +291,16 @@ function ProjectDetailPage() {
                           Create Railway project
                         </Button>
                       </div>
+                      {createRailwayError ? (
+                        <ErrorBanner className="mt-3">
+                          {createRailwayError}
+                        </ErrorBanner>
+                      ) : null}
                     </div>
-                  )}
-                </FieldGroup>
+                  </div>
+                ) : null}
 
-                <div className="px-5 py-3">
+                <div className="px-5 py-2.5">
                   <span className="text-xs text-dust-grey-600">
                     ID {project.id}
                   </span>
@@ -195,10 +308,303 @@ function ProjectDetailPage() {
               </CardContent>
             </Card>
 
-            {createRailwayError ? (
-              <div className="flex items-center gap-2 rounded-md border border-rose-900/50 bg-rose-950/30 px-4 py-2.5 text-xs text-rose-300">
-                <AlertCircle size={13} className="shrink-0" />
-                {createRailwayError}
+            {/* --- Stacks --- */}
+            {project.railwayProjectID ? (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Layers size={14} className="text-dust-grey-500" />
+                    <h2 className="text-sm font-medium text-dust-grey-100">
+                      Stacks
+                    </h2>
+                    {stacks.length > 0 ? (
+                      <span className="text-xs text-dust-grey-600">
+                        {stacks.length}
+                      </span>
+                    ) : null}
+                  </div>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant={isCreateFormOpen ? 'outline-dark' : 'primary'}
+                    onClick={() => setIsCreateFormOpen(!isCreateFormOpen)}
+                  >
+                    {isCreateFormOpen ? (
+                      <>
+                        <ChevronUp size={13} />
+                        Cancel
+                      </>
+                    ) : (
+                      <>
+                        <Plus size={13} />
+                        New stack
+                      </>
+                    )}
+                  </Button>
+                </div>
+
+                {isCreateFormOpen ? (
+                  <Card className="border-dust-grey-800 bg-dust-grey-900/40 py-0 shadow-none">
+                    <CardContent className="px-5 py-5">
+                      <form className="space-y-5" onSubmit={onCreateStack}>
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="stack-name"
+                            className="text-dust-grey-300 text-xs font-medium uppercase tracking-wide"
+                          >
+                            Stack name
+                          </Label>
+                          <Input
+                            id="stack-name"
+                            value={stackName}
+                            onChange={(event) =>
+                              setStackName(event.target.value)
+                            }
+                            placeholder={project.askewStack ?? 'askew-stack'}
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label className="text-dust-grey-300 text-xs font-medium uppercase tracking-wide">
+                            Environment
+                          </Label>
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant={
+                                environmentMode === 'new'
+                                  ? 'primary'
+                                  : 'outline-dark'
+                              }
+                              onClick={() => setEnvironmentMode('new')}
+                            >
+                              New environment
+                            </Button>
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant={
+                                environmentMode === 'existing'
+                                  ? 'primary'
+                                  : 'outline-dark'
+                              }
+                              onClick={() => setEnvironmentMode('existing')}
+                            >
+                              Existing environment
+                            </Button>
+                          </div>
+                          <p className="text-xs text-dust-grey-500">
+                            {environmentMode === 'new'
+                              ? 'Creates a fresh environment with all services deployed.'
+                              : 'Reuses existing services and deploys a new dev server.'}
+                          </p>
+                        </div>
+
+                        {environmentMode === 'new' ? (
+                          <div className="space-y-2">
+                            <Label className="text-dust-grey-300 text-xs font-medium uppercase tracking-wide">
+                              Services to deploy
+                            </Label>
+                            {stackPreviewError ? (
+                              <div className="rounded-md border border-dashed border-dust-grey-700 bg-dust-grey-900/60 px-3 py-2.5 text-xs text-dust-grey-500">
+                                {stackPreviewError}
+                              </div>
+                            ) : stackPreviewData?.services.length ? (
+                              <div className="rounded-md border border-dust-grey-800 bg-dust-grey-900/60 divide-y divide-dust-grey-800">
+                                {stackPreviewData.services.map((service) => (
+                                  <div
+                                    key={`${service.source}-${service.name}`}
+                                    className="px-3 py-2"
+                                  >
+                                    <div className="flex items-center justify-between gap-3">
+                                      <p className="font-mono text-xs text-dust-grey-200 truncate">
+                                        {service.name}
+                                      </p>
+                                      <span className="text-[10px] uppercase tracking-wide text-dust-grey-500">
+                                        {service.kind === 'dev_server'
+                                          ? 'dev server'
+                                          : service.kind}
+                                      </span>
+                                    </div>
+                                    {service.image ? (
+                                      <p className="text-[11px] text-dust-grey-500 mt-1 truncate">
+                                        image: {service.image}
+                                      </p>
+                                    ) : null}
+                                    {service.templateId ? (
+                                      <p className="text-[11px] text-dust-grey-500 mt-1 truncate">
+                                        template: {service.templateId}
+                                      </p>
+                                    ) : null}
+                                  </div>
+                                ))}
+                                <div className="px-3 py-2 text-[11px] text-dust-grey-600">
+                                  Loaded from branch{' '}
+                                  <span className="font-mono text-dust-grey-500">
+                                    {stackPreviewData.configBranch}
+                                  </span>
+                                  .
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="rounded-md border border-dashed border-dust-grey-700 bg-dust-grey-900/60 px-3 py-2.5 text-xs text-dust-grey-500">
+                                No services were detected in askew.stack.toml.
+                              </div>
+                            )}
+                            {stackPreviewData?.relationships.length ? (
+                              <div className="rounded-md border border-dust-grey-800 bg-dust-grey-900/50 px-3 py-2">
+                                <p className="text-[10px] font-medium uppercase tracking-wide text-dust-grey-500 mb-1.5">
+                                  Relationships
+                                </p>
+                                <ul className="space-y-1">
+                                  {stackPreviewData.relationships.map(
+                                    (relationship) => (
+                                      <li
+                                        key={`${relationship.sourceService}.${relationship.targetEnvVar}`}
+                                        className="text-[11px] text-dust-grey-400 font-mono"
+                                      >
+                                        {relationship.sourceService}.
+                                        {relationship.targetEnvVar} -&gt;{' '}
+                                        {relationship.referenceService}.
+                                        {relationship.referenceVariable}
+                                      </li>
+                                    ),
+                                  )}
+                                </ul>
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : null}
+
+                        {environmentMode === 'existing' ? (
+                          <div className="space-y-2">
+                            <Label className="text-dust-grey-300 text-xs font-medium uppercase tracking-wide">
+                              Select environment
+                            </Label>
+                            {railwayEnvironments.length ? (
+                              <div className="grid gap-2 sm:grid-cols-2">
+                                {railwayEnvironments.map((environment) => (
+                                  <Button
+                                    key={environment.id}
+                                    type="button"
+                                    size="sm"
+                                    variant={
+                                      selectedEnvironmentId === environment.id
+                                        ? 'primary'
+                                        : 'outline-dark'
+                                    }
+                                    className="justify-start"
+                                    onClick={() =>
+                                      setSelectedEnvironmentId(environment.id)
+                                    }
+                                  >
+                                    {environment.name}
+                                  </Button>
+                                ))}
+                              </div>
+                            ) : (
+                              <div className="rounded-md border border-dashed border-dust-grey-700 bg-dust-grey-900/60 px-3 py-2.5 text-xs text-dust-grey-500">
+                                No existing environments found.
+                              </div>
+                            )}
+                          </div>
+                        ) : null}
+
+                        {createStackError ? (
+                          <ErrorBanner>{createStackError}</ErrorBanner>
+                        ) : null}
+
+                        <div className="flex items-center justify-end gap-2 pt-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline-dark"
+                            onClick={() => setIsCreateFormOpen(false)}
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            type="submit"
+                            size="sm"
+                            variant="primary"
+                            disabled={
+                              isCreatingStack ||
+                              (environmentMode === 'existing' &&
+                                !selectedEnvironmentId)
+                            }
+                          >
+                            {isCreatingStack ? (
+                              <LoaderCircle
+                                size={13}
+                                className="animate-spin"
+                              />
+                            ) : null}
+                            Create stack
+                          </Button>
+                        </div>
+                      </form>
+                    </CardContent>
+                  </Card>
+                ) : null}
+
+                <Card className="border-dust-grey-800 bg-dust-grey-900/40 py-0 shadow-none">
+                  <CardContent className="p-0">
+                    {stacks.length ? (
+                      <ul className="divide-y divide-dust-grey-800">
+                        {stacks.map((stack) => (
+                          <li key={stack.id} className="px-5 py-4">
+                            <div className="flex items-start justify-between gap-4">
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-dust-grey-100 truncate">
+                                  {stack.name}
+                                </p>
+                                <div className="flex items-center gap-2 mt-1">
+                                  <span className="inline-flex items-center rounded-full border border-dust-grey-700 bg-dust-grey-900 px-2 py-0.5 text-[10px] font-medium text-dust-grey-400">
+                                    {stack.environmentMode === 'existing'
+                                      ? 'existing env'
+                                      : 'new env'}
+                                  </span>
+                                  <span className="text-xs text-dust-grey-500 truncate">
+                                    {stack.railwayEnvironmentName ??
+                                      'Unknown environment'}
+                                  </span>
+                                </div>
+                              </div>
+                              {stack.railwayDevServiceID ? (
+                                <div className="text-right shrink-0">
+                                  <p className="text-[10px] font-medium uppercase tracking-wide text-dust-grey-600">
+                                    Dev server
+                                  </p>
+                                  <p className="font-mono text-xs text-dust-grey-400 mt-0.5">
+                                    {stack.railwayDevServiceID.slice(0, 8)}...
+                                  </p>
+                                </div>
+                              ) : null}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <div className="px-5 py-10 text-center">
+                        <Layers
+                          size={18}
+                          className="text-dust-grey-700 mx-auto mb-2"
+                        />
+                        <p className="text-sm text-dust-grey-400">
+                          No stacks yet
+                        </p>
+                        <p className="text-xs text-dust-grey-600 mt-0.5">
+                          Deploy services from your{' '}
+                          <code className="text-dust-grey-500">
+                            askew.stack.toml
+                          </code>{' '}
+                          into a Railway environment.
+                        </p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
               </div>
             ) : null}
           </section>
@@ -236,6 +642,26 @@ function FieldRow({
     <div className="flex items-baseline justify-between gap-4">
       <dt className="text-xs text-dust-grey-500 shrink-0">{label}</dt>
       <dd className="text-right min-w-0 break-all">{children}</dd>
+    </div>
+  );
+}
+
+function ErrorBanner({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        'flex items-center gap-2 rounded-md border border-rose-900/50 bg-rose-950/30 px-4 py-2.5 text-xs text-rose-300',
+        className,
+      )}
+    >
+      <AlertCircle size={13} className="shrink-0" />
+      {children}
     </div>
   );
 }

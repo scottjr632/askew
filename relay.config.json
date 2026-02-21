@@ -1,5 +1,6 @@
 {
   "src": "./src",
   "schema": "./graphql/schema.graphql",
-  "language": "typescript"
+  "language": "typescript",
+  "useImportTypeSyntax": true
 }

@@ -1,9 +1,14 @@
 import { createServerFn } from '@tanstack/react-start';
 import { eq } from 'drizzle-orm';
+import RelayRuntime from 'relay-runtime';
 import { z } from 'zod';
 import { db } from '../db';
 import { projectsTable } from '../db/schema';
-import { makeRailwayRawGraphQLRequest } from '../railway/railwayGraphql';
+import { makeRailwayGraphQLRequest } from '../railway/railwayGraphql';
+import type { projectsCreateRailwayProjectMutation } from './__generated__/projectsCreateRailwayProjectMutation.graphql';
+import type { projectsRailwayWorkspaceQuery } from './__generated__/projectsRailwayWorkspaceQuery.graphql';
+
+const { graphql } = RelayRuntime;
 
 const githubRepoSchema = z.string().trim().min(1).max(255);
 const createProjectSchema = z.object({
@@ -121,22 +126,6 @@ interface ParsedAskewConfig {
 interface AskewStackConfigFile {
   branch: string;
   contents: string;
-}
-
-interface RailwayWorkspace {
-  id: string;
-}
-
-interface RailwayMeQueryData {
-  me: {
-    workspaces: RailwayWorkspace[];
-  };
-}
-
-interface RailwayProjectCreateData {
-  projectCreate: {
-    id: string;
-  };
 }
 
 async function inspectGitHubRepoConfig(githubRepoInput: string) {
@@ -448,29 +437,24 @@ function stripTomlComments(line: string) {
 
 async function createEmptyRailwayProject(projectName: string) {
   const workspaceId = await getRailwayWorkspaceId();
-  const data = await makeRailwayRawGraphQLRequest<
-    RailwayProjectCreateData,
-    {
-      input: {
-        name: string;
-        workspaceId?: string;
-      };
-    }
-  >(
-    `
-      mutation CreateAskewProject($input: ProjectCreateInput!) {
-        projectCreate(input: $input) {
-          id
+  const data =
+    await makeRailwayGraphQLRequest<projectsCreateRailwayProjectMutation>(
+      graphql`
+        mutation projectsCreateRailwayProjectMutation(
+          $input: ProjectCreateInput!
+        ) {
+          projectCreate(input: $input) {
+            id
+          }
         }
-      }
-    `,
-    {
-      input: {
-        name: projectName,
-        workspaceId,
+      `,
+      {
+        input: {
+          name: projectName,
+          workspaceId,
+        },
       },
-    },
-  );
+    );
 
   if (!data.projectCreate.id) {
     throw new Error('Railway project creation did not return an ID.');
@@ -480,12 +464,9 @@ async function createEmptyRailwayProject(projectName: string) {
 }
 
 async function getRailwayWorkspaceId() {
-  const data = await makeRailwayRawGraphQLRequest<
-    RailwayMeQueryData,
-    Record<string, never>
-  >(
-    `
-      query AskewMe {
+  const data = await makeRailwayGraphQLRequest<projectsRailwayWorkspaceQuery>(
+    graphql`
+      query projectsRailwayWorkspaceQuery {
         me {
           workspaces {
             id

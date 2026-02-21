@@ -14,6 +14,10 @@ export const projectsTable = pgTable('projects', {
 export const stacks = pgTable('stacks', {
   id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
   name: varchar({ length: 255 }).notNull(),
+  railwayEnvironmentID: varchar({ length: 64 }),
+  railwayEnvironmentName: varchar({ length: 255 }),
+  railwayDevServiceID: varchar({ length: 64 }),
+  environmentMode: varchar({ length: 16 }),
   projectId: integer('projectId')
     .notNull()
     .references(() => projectsTable.id, { onDelete: 'cascade' }),

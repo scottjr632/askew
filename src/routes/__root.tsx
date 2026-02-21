@@ -34,7 +34,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <head>
         <HeadContent />
       </head>
-      <body>
+      <body className="bg-dust-grey-950 text-dust-grey-100">
         <Header />
         {children}
         <Scripts />

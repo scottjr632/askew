@@ -4,7 +4,6 @@ import type { GraphQLTaggedNode, OperationType } from 'relay-runtime';
 import { env } from '../env';
 
 const ENDPOINT = 'https://backboard.railway.com/graphql/v2';
-const { getRequest } = RelayRuntime;
 
 interface GraphQLError {
   readonly message: string;
@@ -16,6 +15,17 @@ interface GraphQLPayload<TData> {
 }
 
 type GraphQLVariables = Record<string, unknown>;
+
+const getRequest = (
+  RelayRuntime as {
+    getRequest: (query: GraphQLTaggedNode) => {
+      params: {
+        name: string;
+        text?: string | null;
+      };
+    };
+  }
+).getRequest;
 
 export async function makeRailwayGraphQLRequest<TQuery extends OperationType>(
   query: GraphQLTaggedNode,

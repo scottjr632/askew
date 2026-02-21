@@ -24,7 +24,7 @@ function StacksPage() {
   }
 
   return (
-    <div className="min-h-screen bg-dust-grey-950 text-dust-grey-100">
+    <div>
       <main className="max-w-5xl mx-auto px-6 py-10">
         <div className="flex items-center justify-between mb-8">
           <div>

@@ -1,0 +1,512 @@
+import { eq } from 'drizzle-orm';
+import { createServerFn } from '@tanstack/react-start';
+import RelayRuntime from 'relay-runtime';
+import { z } from 'zod';
+import { inspectGitHubRepoForAskewStack } from '../askew/stackConfig';
+import type {
+  AskewStackRelationship,
+  AskewStackService,
+} from '../askew/stackConfig';
+import { db } from '../db';
+import { projectsTable, stacks } from '../db/schema';
+import { makeRailwayGraphQLRequest } from '../railway/railwayGraphql';
+import type { stacksCreateRailwayEnvironmentMutation } from './__generated__/stacksCreateRailwayEnvironmentMutation.graphql';
+import type {
+  stacksCreateRailwayServiceMutation,
+  stacksCreateRailwayServiceMutation$variables,
+} from './__generated__/stacksCreateRailwayServiceMutation.graphql';
+import type { stacksDeployRailwayServiceMutation } from './__generated__/stacksDeployRailwayServiceMutation.graphql';
+import type { stacksRailwayEnvironmentDetailsQuery } from './__generated__/stacksRailwayEnvironmentDetailsQuery.graphql';
+import type { stacksRailwayEnvironmentsQuery } from './__generated__/stacksRailwayEnvironmentsQuery.graphql';
+import type {
+  stacksUpsertRailwayServiceVariablesMutation,
+  stacksUpsertRailwayServiceVariablesMutation$variables,
+} from './__generated__/stacksUpsertRailwayServiceVariablesMutation.graphql';
+
+const { graphql } = RelayRuntime;
+
+const getStacksForProjectSchema = z.object({
+  projectId: z.number().int().positive(),
+});
+
+const getStackPreviewForProjectSchema = z.object({
+  projectId: z.number().int().positive(),
+});
+
+const createStackSchema = z
+  .object({
+    projectId: z.number().int().positive(),
+    name: z.string().trim().min(1).max(255).optional(),
+    environmentMode: z.enum(['new', 'existing']),
+    environmentId: z.string().trim().min(1).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.environmentMode === 'existing' && !data.environmentId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Select an existing environment.',
+        path: ['environmentId'],
+      });
+    }
+  });
+
+export const getStacksForProject = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => getStacksForProjectSchema.parse(data))
+  .handler(async ({ data }) => {
+    return db.query.stacks.findMany({
+      where: eq(stacks.projectId, data.projectId),
+      orderBy: (table, { desc }) => [desc(table.id)],
+    });
+  });
+
+export const getRailwayEnvironmentsForProject = createServerFn({
+  method: 'GET',
+})
+  .inputValidator((data: unknown) => getStacksForProjectSchema.parse(data))
+  .handler(async ({ data }) => {
+    const project = await db.query.projectsTable.findFirst({
+      where: eq(projectsTable.id, data.projectId),
+    });
+
+    if (!project) {
+      throw new Error(`Project ${data.projectId} not found.`);
+    }
+
+    if (!project.railwayProjectID) {
+      return [];
+    }
+
+    const environments = await listRailwayEnvironments(project.railwayProjectID);
+    return environments;
+  });
+
+export const getStackPreviewForProject = createServerFn({
+  method: 'GET',
+})
+  .inputValidator((data: unknown) => getStackPreviewForProjectSchema.parse(data))
+  .handler(async ({ data }) => {
+    const project = await db.query.projectsTable.findFirst({
+      where: eq(projectsTable.id, data.projectId),
+    });
+
+    if (!project) {
+      throw new Error(`Project ${data.projectId} not found.`);
+    }
+
+    if (!project.githubRepo) {
+      return null;
+    }
+
+    try {
+      const stackConfig = await inspectGitHubRepoForAskewStack(project.githubRepo);
+      const nonDevServices = stackConfig.services.filter(
+        (service) =>
+          service.kind !== 'dev_server' && service.name !== stackConfig.devService,
+      );
+
+      return {
+        stackName: stackConfig.stackName,
+        configBranch: stackConfig.configBranch,
+        relationships: stackConfig.relationships,
+        services: [
+          ...nonDevServices.map((service) => ({
+            name: service.name,
+            kind: service.kind,
+            image: service.image,
+            templateId: service.templateId,
+            source: 'stack' as const,
+          })),
+          {
+            name: `${stackConfig.devService}-<random>`,
+            kind: 'dev_server' as const,
+            image: stackConfig.devServerImage,
+            templateId: undefined,
+            source: 'dev_server' as const,
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        error:
+          error instanceof Error && error.message
+            ? error.message
+            : 'Unable to read askew.stack.toml right now.',
+      };
+    }
+  });
+
+export const createStackForProject = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => createStackSchema.parse(data))
+  .handler(async ({ data }) => {
+    const project = await db.query.projectsTable.findFirst({
+      where: eq(projectsTable.id, data.projectId),
+    });
+
+    if (!project) {
+      throw new Error(`Project ${data.projectId} not found.`);
+    }
+
+    if (!project.railwayProjectID) {
+      throw new Error(
+        'This project does not have a Railway project attached yet.',
+      );
+    }
+
+    if (!project.githubRepo) {
+      throw new Error('This project is missing a GitHub repository.');
+    }
+
+    const stackConfig = await inspectGitHubRepoForAskewStack(project.githubRepo);
+    const stackName = data.name?.trim() || stackConfig.stackName;
+    const nonDevServices = stackConfig.services.filter(
+      (service) =>
+        service.kind !== 'dev_server' && service.name !== stackConfig.devService,
+    );
+
+    const environment =
+      data.environmentMode === 'new'
+        ? await createRailwayEnvironment(project.railwayProjectID)
+        : await getRailwayEnvironmentDetails(
+            project.railwayProjectID,
+            data.environmentId!,
+          );
+
+    const existingServiceIDsByName = new Map(
+      environment.serviceInstances.map((instance) => [
+        instance.serviceName,
+        instance.serviceId,
+      ]),
+    );
+    const railwayServiceIDByLogicalName = new Map<string, string>();
+    const railwayServiceNameByLogicalName = new Map<string, string>();
+
+    for (const service of nonDevServices) {
+      const existingServiceId = existingServiceIDsByName.get(service.name);
+
+      if (existingServiceId) {
+        railwayServiceIDByLogicalName.set(service.name, existingServiceId);
+        railwayServiceNameByLogicalName.set(service.name, service.name);
+        continue;
+      }
+
+      const createdService = await createRailwayService({
+        railwayProjectId: project.railwayProjectID,
+        railwayEnvironmentId: environment.id,
+        service,
+      });
+
+      await deployRailwayService({
+        railwayEnvironmentId: environment.id,
+        railwayServiceId: createdService.id,
+      });
+
+      railwayServiceIDByLogicalName.set(service.name, createdService.id);
+      railwayServiceNameByLogicalName.set(service.name, createdService.name);
+    }
+
+    const devServerService = await createRailwayDevServer({
+      railwayProjectId: project.railwayProjectID,
+      railwayEnvironmentId: environment.id,
+      devServiceName: stackConfig.devService,
+      devServerImage: stackConfig.devServerImage,
+    });
+
+    await deployRailwayService({
+      railwayEnvironmentId: environment.id,
+      railwayServiceId: devServerService.id,
+    });
+
+    railwayServiceIDByLogicalName.set(stackConfig.devService, devServerService.id);
+    railwayServiceNameByLogicalName.set(
+      stackConfig.devService,
+      devServerService.name,
+    );
+
+    await applyServiceRelationships({
+      railwayProjectId: project.railwayProjectID,
+      railwayEnvironmentId: environment.id,
+      relationships: stackConfig.relationships,
+      railwayServiceIDByLogicalName,
+      railwayServiceNameByLogicalName,
+    });
+
+    const [stack] = await db
+      .insert(stacks)
+      .values({
+        name: stackName,
+        projectId: project.id,
+        railwayEnvironmentID: environment.id,
+        railwayEnvironmentName: environment.name,
+        railwayDevServiceID: devServerService.id,
+        environmentMode: data.environmentMode,
+      })
+      .returning();
+
+    return stack;
+  });
+
+async function listRailwayEnvironments(railwayProjectId: string) {
+  const data = await makeRailwayGraphQLRequest<stacksRailwayEnvironmentsQuery>(
+    graphql`
+      query stacksRailwayEnvironmentsQuery($projectId: String!) {
+        environments(projectId: $projectId, first: 100) {
+          edges {
+            node {
+              id
+              name
+            }
+          }
+        }
+      }
+    `,
+    {
+      projectId: railwayProjectId,
+    },
+  );
+
+  return data.environments.edges.map((edge) => edge.node);
+}
+
+async function getRailwayEnvironmentDetails(
+  railwayProjectId: string,
+  railwayEnvironmentId: string,
+) {
+  const data =
+    await makeRailwayGraphQLRequest<stacksRailwayEnvironmentDetailsQuery>(
+      graphql`
+        query stacksRailwayEnvironmentDetailsQuery(
+          $environmentId: String!
+          $projectId: String!
+        ) {
+          environment(id: $environmentId, projectId: $projectId) {
+            id
+            name
+            serviceInstances(first: 100) {
+              edges {
+                node {
+                  serviceId
+                  serviceName
+                }
+              }
+            }
+          }
+        }
+      `,
+      {
+        environmentId: railwayEnvironmentId,
+        projectId: railwayProjectId,
+      },
+    );
+
+  return {
+    id: data.environment.id,
+    name: data.environment.name,
+    serviceInstances: data.environment.serviceInstances.edges.map(
+      (edge) => edge.node,
+    ),
+  };
+}
+
+async function createRailwayEnvironment(railwayProjectId: string) {
+  const name = `stack-${randomNameSuffix()}`;
+  const data =
+    await makeRailwayGraphQLRequest<stacksCreateRailwayEnvironmentMutation>(
+      graphql`
+        mutation stacksCreateRailwayEnvironmentMutation(
+          $input: EnvironmentCreateInput!
+        ) {
+          environmentCreate(input: $input) {
+            id
+            name
+          }
+        }
+      `,
+      {
+        input: {
+          name,
+          projectId: railwayProjectId,
+          skipInitialDeploys: true,
+        },
+      },
+    );
+
+  return {
+    id: data.environmentCreate.id,
+    name: data.environmentCreate.name,
+    serviceInstances: [] as Array<{ serviceId: string; serviceName: string }>,
+  };
+}
+
+async function createRailwayService(input: {
+  railwayProjectId: string;
+  railwayEnvironmentId: string;
+  service: AskewStackService;
+}) {
+  if (input.service.kind === 'container' && !input.service.image) {
+    throw new Error(
+      `Service "${input.service.name}" is missing image in askew.stack.toml.`,
+    );
+  }
+
+  const createInput: stacksCreateRailwayServiceMutation$variables['input'] = {
+    projectId: input.railwayProjectId,
+    environmentId: input.railwayEnvironmentId,
+    name: input.service.name,
+  };
+
+  if (input.service.kind === 'container' && input.service.image) {
+    createInput.source = {
+      image: input.service.image,
+    };
+  }
+
+  if (input.service.kind === 'managed') {
+    createInput.templateId = input.service.templateId;
+  }
+
+  const data = await makeRailwayGraphQLRequest<stacksCreateRailwayServiceMutation>(
+    graphql`
+      mutation stacksCreateRailwayServiceMutation($input: ServiceCreateInput!) {
+        serviceCreate(input: $input) {
+          id
+          name
+        }
+      }
+    `,
+    {
+      input: createInput,
+    },
+  );
+
+  return data.serviceCreate;
+}
+
+async function createRailwayDevServer(input: {
+  railwayProjectId: string;
+  railwayEnvironmentId: string;
+  devServiceName: string;
+  devServerImage?: string;
+}) {
+  if (!input.devServerImage) {
+    throw new Error(
+      'askew.stack.toml is missing dev_server.image required to deploy a dev server.',
+    );
+  }
+
+  return createRailwayService({
+    railwayProjectId: input.railwayProjectId,
+    railwayEnvironmentId: input.railwayEnvironmentId,
+    service: {
+      kind: 'container',
+      name: `${input.devServiceName}-${randomNameSuffix()}`,
+      image: input.devServerImage,
+    },
+  });
+}
+
+async function deployRailwayService(input: {
+  railwayEnvironmentId: string;
+  railwayServiceId: string;
+}) {
+  await makeRailwayGraphQLRequest<stacksDeployRailwayServiceMutation>(
+    graphql`
+      mutation stacksDeployRailwayServiceMutation(
+        $environmentId: String!
+        $serviceId: String!
+      ) {
+        serviceInstanceDeployV2(
+          environmentId: $environmentId
+          serviceId: $serviceId
+        )
+      }
+    `,
+    {
+      environmentId: input.railwayEnvironmentId,
+      serviceId: input.railwayServiceId,
+    },
+  );
+}
+
+async function applyServiceRelationships(input: {
+  railwayProjectId: string;
+  railwayEnvironmentId: string;
+  relationships: AskewStackRelationship[];
+  railwayServiceIDByLogicalName: Map<string, string>;
+  railwayServiceNameByLogicalName: Map<string, string>;
+}) {
+  if (!input.relationships.length) {
+    return;
+  }
+
+  const variablesBySourceService = new Map<string, Record<string, string>>();
+
+  for (const relationship of input.relationships) {
+    const sourceServiceId = input.railwayServiceIDByLogicalName.get(
+      relationship.sourceService,
+    );
+    if (!sourceServiceId) {
+      throw new Error(
+        `Relationship source "${relationship.sourceService}" is not a configured service.`,
+      );
+    }
+
+    const referenceServiceName = input.railwayServiceNameByLogicalName.get(
+      relationship.referenceService,
+    );
+    if (!referenceServiceName) {
+      throw new Error(
+        `Relationship target "${relationship.referenceService}" is not a configured service.`,
+      );
+    }
+
+    const serviceVariables =
+      variablesBySourceService.get(sourceServiceId) ?? Object.create(null);
+    serviceVariables[relationship.targetEnvVar] =
+      '${{' +
+      `${referenceServiceName}.${relationship.referenceVariable}` +
+      '}}';
+    variablesBySourceService.set(sourceServiceId, serviceVariables);
+  }
+
+  for (const [serviceId, variables] of variablesBySourceService) {
+    await upsertRailwayServiceVariables({
+      railwayProjectId: input.railwayProjectId,
+      railwayEnvironmentId: input.railwayEnvironmentId,
+      railwayServiceId: serviceId,
+      variables,
+    });
+  }
+}
+
+async function upsertRailwayServiceVariables(input: {
+  railwayProjectId: string;
+  railwayEnvironmentId: string;
+  railwayServiceId: string;
+  variables: Record<string, string>;
+}) {
+  const mutationInput: stacksUpsertRailwayServiceVariablesMutation$variables['input'] =
+    {
+      projectId: input.railwayProjectId,
+      environmentId: input.railwayEnvironmentId,
+      serviceId: input.railwayServiceId,
+      skipDeploys: false,
+      variables: input.variables,
+    };
+
+  await makeRailwayGraphQLRequest<stacksUpsertRailwayServiceVariablesMutation>(
+    graphql`
+      mutation stacksUpsertRailwayServiceVariablesMutation(
+        $input: VariableCollectionUpsertInput!
+      ) {
+        variableCollectionUpsert(input: $input)
+      }
+    `,
+    {
+      input: mutationInput,
+    },
+  );
+}
+
+function randomNameSuffix() {
+  return Math.random().toString(36).slice(2, 8);
+}

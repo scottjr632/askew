@@ -8,7 +8,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { ConcreteRequest } from 'relay-runtime';
+import type { ConcreteRequest } from 'relay-runtime';
 export type queryCoolQuery$variables = Record<PropertyKey, never>;
 export type queryCoolQuery$data = {
   readonly me: {

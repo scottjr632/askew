@@ -1,4 +1,15 @@
 import type { getProjects } from '@/server/server-fns/projects';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { Await } from '@tanstack/react-router';
 import { ChevronRight, Circle, Plus } from 'lucide-react';
 
@@ -11,32 +22,37 @@ export default function ProjectsTable({
   projectsPromise: ProjectsPromise;
 }) {
   return (
-    <Await
-      promise={projectsPromise}
-      fallback={<ProjectsTableSkeleton />}
-    >
-      {(projects) => (
-        <>
-          {projects.length > 0 && <TableHeader />}
-
-          <div className="flex flex-col gap-2">
-            {projects.length === 0 ? (
-              <EmptyState />
-            ) : (
-              projects.map((project) => (
-                <ProjectRow key={project.id} project={project} />
-              ))
-            )}
-          </div>
-
-          {projects.length > 0 && (
+    <Await promise={projectsPromise} fallback={<ProjectsTableSkeleton />}>
+      {(projects) =>
+        projects.length === 0 ? (
+          <EmptyState />
+        ) : (
+          <>
+            <ProjectsGrid projects={projects} />
             <p className="text-xs text-dust-grey-700 mt-6">
               {projects.length} project{projects.length !== 1 ? 's' : ''}
             </p>
-          )}
-        </>
-      )}
+          </>
+        )
+      }
     </Await>
+  );
+}
+
+function ProjectsGrid({ projects }: { projects: Project[] }) {
+  return (
+    <Card className="border-dust-grey-800 bg-dust-grey-900/40 py-0 shadow-none">
+      <CardContent className="p-0">
+        <Table>
+          <ProjectsTableHeader />
+          <TableBody className="[&_tr:last-child]:border-0">
+            {projects.map((project) => (
+              <ProjectRow key={project.id} project={project} />
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -44,89 +60,95 @@ function ProjectsTableSkeleton() {
   const rowWidths = ['w-40', 'w-32', 'w-44', 'w-36'];
 
   return (
-    <>
-      <TableHeader />
-      <div className="flex flex-col gap-2">
-        {rowWidths.map((nameWidth, index) => (
-          <div
-            key={`${nameWidth}-${index}`}
-            className="flex items-center gap-4 px-4 py-3.5 rounded-lg border border-dust-grey-800 bg-dust-grey-900/40"
-          >
-            <div className="flex-1 min-w-0">
-              <div
-                className={`h-3 rounded bg-dust-grey-800/90 animate-pulse ${nameWidth}`}
-              />
-            </div>
-
-            <div className="hidden sm:block w-56 flex-shrink-0">
-              <div className="h-3 rounded bg-dust-grey-800/80 animate-pulse w-full" />
-            </div>
-
-            <div className="w-4 h-4 rounded-sm bg-dust-grey-800/80 animate-pulse flex-shrink-0" />
-          </div>
-        ))}
-      </div>
-    </>
+    <Card className="border-dust-grey-800 bg-dust-grey-900/40 py-0 shadow-none">
+      <CardContent className="p-0">
+        <Table>
+          <ProjectsTableHeader />
+          <TableBody>
+            {rowWidths.map((nameWidth, index) => (
+              <TableRow
+                key={`${nameWidth}-${index}`}
+                className="border-dust-grey-800 hover:bg-transparent"
+              >
+                <TableCell className="px-4 py-3.5">
+                  <Skeleton
+                    className={`h-3 rounded bg-dust-grey-800/90 ${nameWidth}`}
+                  />
+                </TableCell>
+                <TableCell className="hidden sm:table-cell px-4 py-3.5 w-56">
+                  <Skeleton className="h-3 rounded bg-dust-grey-800/80 w-full" />
+                </TableCell>
+                <TableCell className="px-4 py-3.5 w-12">
+                  <Skeleton className="h-4 w-4 rounded-sm bg-dust-grey-800/80 ml-auto" />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
   );
 }
 
-function TableHeader() {
+function ProjectsTableHeader() {
   return (
-    <div className="flex items-center gap-4 px-4 mb-2">
-      <div className="flex-1">
-        <span className="text-xs font-medium text-dust-grey-600 uppercase tracking-wider">
+    <TableHeader className="[&_tr]:border-dust-grey-800">
+      <TableRow className="hover:bg-transparent">
+        <TableHead className="h-9 px-4 text-xs font-medium text-dust-grey-600 uppercase tracking-wider">
           name
-        </span>
-      </div>
-      <div className="hidden sm:block w-56">
-        <span className="text-xs font-medium text-dust-grey-600 uppercase tracking-wider">
+        </TableHead>
+        <TableHead className="hidden sm:table-cell h-9 w-56 px-4 text-xs font-medium text-dust-grey-600 uppercase tracking-wider">
           railway project id
-        </span>
-      </div>
-      <div className="w-4" />
-    </div>
+        </TableHead>
+        <TableHead className="h-9 w-12 px-4" />
+      </TableRow>
+    </TableHeader>
   );
 }
 
 function ProjectRow({ project }: { project: Project }) {
   return (
-    <div className="group flex items-center gap-4 px-4 py-3.5 rounded-lg border border-dust-grey-800 bg-dust-grey-900/40 hover:bg-dust-grey-900/80 hover:border-dust-grey-700 transition-all cursor-pointer">
-      <div className="flex-1 min-w-0">
+    <TableRow className="group border-dust-grey-800 cursor-pointer hover:bg-dust-grey-900/80">
+      <TableCell className="px-4 py-3.5">
         <span className="text-sm font-semibold text-dust-grey-100 truncate block">
           {project.name}
         </span>
-      </div>
+      </TableCell>
 
-      <div className="hidden sm:block w-56 flex-shrink-0">
+      <TableCell className="hidden sm:table-cell px-4 py-3.5 w-56">
         <span className="text-xs text-dust-grey-500 font-mono truncate block">
           {project.railwayProjectID}
         </span>
-      </div>
+      </TableCell>
 
-      <ChevronRight
-        size={14}
-        className="text-dust-grey-700 group-hover:text-dust-grey-500 transition-colors flex-shrink-0"
-      />
-    </div>
+      <TableCell className="px-4 py-3.5 w-12">
+        <ChevronRight
+          size={14}
+          className="ml-auto text-dust-grey-700 group-hover:text-dust-grey-500 transition-colors flex-shrink-0"
+        />
+      </TableCell>
+    </TableRow>
   );
 }
 
 function EmptyState() {
   return (
-    <div className="flex flex-col items-center justify-center py-20 text-center">
-      <div className="w-12 h-12 rounded-xl bg-dust-grey-900 border border-dust-grey-800 flex items-center justify-center mb-4">
-        <Circle size={20} className="text-dust-grey-700" />
-      </div>
-      <p className="text-sm font-medium text-dust-grey-400 mb-1">
-        No projects yet
-      </p>
-      <p className="text-xs text-dust-grey-600 max-w-xs">
-        Create a project to connect a Railway project ID to Askew.
-      </p>
-      <button className="mt-5 flex items-center gap-1.5 px-4 py-2 text-xs rounded-lg bg-pine-teal-700 hover:bg-pine-teal-600 text-pine-teal-50 transition-colors font-medium">
-        <Plus size={13} />
-        Create your first project
-      </button>
-    </div>
+    <Card className="border-dust-grey-800 bg-dust-grey-900/40 py-0 shadow-none">
+      <CardContent className="flex flex-col items-center justify-center py-20 text-center">
+        <div className="w-12 h-12 rounded-xl bg-dust-grey-900 border border-dust-grey-800 flex items-center justify-center mb-4">
+          <Circle size={20} className="text-dust-grey-700" />
+        </div>
+        <p className="text-sm font-medium text-dust-grey-400 mb-1">
+          No projects yet
+        </p>
+        <p className="text-xs text-dust-grey-600 max-w-xs">
+          Create a project to connect a Railway project ID to Askew.
+        </p>
+        <Button variant="primary" size="sm" className="mt-5">
+          <Plus size={13} />
+          Create your first project
+        </Button>
+      </CardContent>
+    </Card>
   );
 }

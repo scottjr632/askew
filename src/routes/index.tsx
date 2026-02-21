@@ -1,5 +1,6 @@
 import { getProjects } from '@/server/server-fns/projects';
 import ProjectsTable from '@/components/ProjectsTable';
+import { Button } from '@/components/ui/button';
 import { createFileRoute } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 
@@ -26,10 +27,10 @@ function StacksPage() {
               Reusable environment templates for AI agent workspaces
             </p>
           </div>
-          <button className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md bg-pine-teal-700 hover:bg-pine-teal-600 text-pine-teal-50 transition-colors font-medium">
+          <Button size="xs" variant="primary">
             <Plus size={13} />
             New Stack
-          </button>
+          </Button>
         </div>
         <ProjectsTable projectsPromise={projects} />
       </main>

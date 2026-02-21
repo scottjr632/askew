@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db';
 import { projectsTable } from '../db/schema';
+import { makeRailwayRawGraphQLRequest } from '../railway/railwayGraphql';
 
 const githubRepoSchema = z.string().trim().min(1).max(255);
 const createProjectSchema = z.object({
@@ -14,6 +15,9 @@ const inspectGitHubRepoSchema = z.object({
   githubRepo: githubRepoSchema,
 });
 const getProjectByIdSchema = z.object({
+  id: z.number().int().positive(),
+});
+const createRailwayProjectSchema = z.object({
   id: z.number().int().positive(),
 });
 
@@ -71,6 +75,32 @@ export const createProject = createServerFn({ method: 'POST' })
     return project;
   });
 
+export const createRailwayProjectForProject = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => createRailwayProjectSchema.parse(data))
+  .handler(async ({ data }) => {
+    const project = await db.query.projectsTable.findFirst({
+      where: eq(projectsTable.id, data.id),
+    });
+
+    if (!project) {
+      throw new Error(`Project ${data.id} was not found.`);
+    }
+
+    if (project.railwayProjectID) {
+      return project;
+    }
+
+    const railwayProjectID = await createEmptyRailwayProject(project.name);
+
+    const [updatedProject] = await db
+      .update(projectsTable)
+      .set({ railwayProjectID })
+      .where(eq(projectsTable.id, project.id))
+      .returning();
+
+    return updatedProject;
+  });
+
 interface GitHubRepoMeta {
   default_branch?: string;
 }
@@ -91,6 +121,22 @@ interface ParsedAskewConfig {
 interface AskewStackConfigFile {
   branch: string;
   contents: string;
+}
+
+interface RailwayWorkspace {
+  id: string;
+}
+
+interface RailwayMeQueryData {
+  me: {
+    workspaces: RailwayWorkspace[];
+  };
+}
+
+interface RailwayProjectCreateData {
+  projectCreate: {
+    id: string;
+  };
 }
 
 async function inspectGitHubRepoConfig(githubRepoInput: string) {
@@ -398,4 +444,64 @@ function stripTomlComments(line: string) {
   }
 
   return result;
+}
+
+async function createEmptyRailwayProject(projectName: string) {
+  const workspaceId = await getRailwayWorkspaceId();
+  const data = await makeRailwayRawGraphQLRequest<
+    RailwayProjectCreateData,
+    {
+      input: {
+        name: string;
+        workspaceId?: string;
+      };
+    }
+  >(
+    `
+      mutation CreateAskewProject($input: ProjectCreateInput!) {
+        projectCreate(input: $input) {
+          id
+        }
+      }
+    `,
+    {
+      input: {
+        name: projectName,
+        workspaceId,
+      },
+    },
+  );
+
+  if (!data.projectCreate.id) {
+    throw new Error('Railway project creation did not return an ID.');
+  }
+
+  return data.projectCreate.id;
+}
+
+async function getRailwayWorkspaceId() {
+  const data = await makeRailwayRawGraphQLRequest<
+    RailwayMeQueryData,
+    Record<string, never>
+  >(
+    `
+      query AskewMe {
+        me {
+          workspaces {
+            id
+          }
+        }
+      }
+    `,
+    {},
+  );
+
+  const workspaceId = data.me.workspaces[0]?.id;
+  if (!workspaceId) {
+    throw new Error(
+      'No Railway workspace available for this API key. Check token permissions.',
+    );
+  }
+
+  return workspaceId;
 }

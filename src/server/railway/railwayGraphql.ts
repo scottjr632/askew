@@ -1,9 +1,10 @@
 import '@/lib/ensure-server';
-import { getRequest } from 'relay-runtime';
+import RelayRuntime from 'relay-runtime';
 import type { GraphQLTaggedNode, OperationType } from 'relay-runtime';
 import { env } from '../env';
 
 const ENDPOINT = 'https://backboard.railway.com/graphql/v2';
+const { getRequest } = RelayRuntime;
 
 interface GraphQLError {
   readonly message: string;
@@ -13,6 +14,8 @@ interface GraphQLPayload<TData> {
   readonly data?: TData | null;
   readonly errors?: readonly GraphQLError[];
 }
+
+type GraphQLVariables = Record<string, unknown>;
 
 export async function makeRailwayGraphQLRequest<TQuery extends OperationType>(
   query: GraphQLTaggedNode,
@@ -27,13 +30,29 @@ export async function makeRailwayGraphQLRequest<TQuery extends OperationType>(
     );
   }
 
+  return makeRailwayRawGraphQLRequest<TQuery['response'], TQuery['variables']>(
+    queryText,
+    variables,
+  );
+}
+
+export async function makeRailwayRawGraphQLRequest<
+  TData,
+  TVariables extends GraphQLVariables,
+>(query: string, variables: TVariables): Promise<TData> {
+  if (!env.RAILWAY_API_KEY) {
+    throw new Error(
+      'Missing Railway API key. Set RAILWAY_API_KEY or RAILWAY_API_TOKEN.',
+    );
+  }
+
   const result = await fetch(ENDPOINT, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${env.RAILWAY_API_KEY}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ query: queryText, variables }),
+    body: JSON.stringify({ query, variables }),
   });
 
   if (!result.ok) {
@@ -42,7 +61,7 @@ export async function makeRailwayGraphQLRequest<TQuery extends OperationType>(
     );
   }
 
-  const payload = (await result.json()) as GraphQLPayload<TQuery['response']>;
+  const payload = (await result.json()) as GraphQLPayload<TData>;
 
   if (payload.errors?.length) {
     throw new Error(payload.errors.map((error) => error.message).join('; '));

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertCircle, LoaderCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Github, LoaderCircle } from 'lucide-react';
 import { createProject, inspectGitHubRepo } from '@/server/server-fns/projects';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 
 interface CreateProjectPanelProps {
   open: boolean;
@@ -146,27 +147,57 @@ export default function CreateProjectPanel({
     requestIdRef.current += 1;
   }
 
+  const hasRepoInput = githubRepo.trim().length > 0;
+  const showDetectedSection = hasRepoInput && !inspectError;
+
   return (
-    <Card className="mb-6 border-dust-grey-800 bg-dust-grey-900/40 py-0 shadow-none">
-      <CardContent className="p-5">
-        <form className="space-y-4" onSubmit={onSubmit}>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="githubRepo">GitHub repo</Label>
+    <Card className="mb-6 border-dust-grey-800 bg-dust-grey-900/40 shadow-none overflow-hidden py-0">
+      {/* Header */}
+      <div className="flex items-center gap-3 border-b border-dust-grey-800 px-6 py-4">
+        <div className="flex h-8 w-8 items-center justify-center rounded-md bg-pine-teal-900/60 text-pine-teal-400">
+          <Github size={16} />
+        </div>
+        <div>
+          <h3 className="text-sm font-medium text-dust-grey-100">
+            New project
+          </h3>
+          <p className="text-xs text-dust-grey-500">
+            Connect a GitHub repository to get started
+          </p>
+        </div>
+      </div>
+
+      <CardContent className="px-6 py-5">
+        <form className="space-y-5" onSubmit={onSubmit}>
+          {/* User-input fields */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="githubRepo"
+                className="text-dust-grey-300 text-xs font-medium uppercase tracking-wide"
+              >
+                GitHub repo
+              </Label>
               <Input
                 id="githubRepo"
                 value={githubRepo}
-                placeholder="owner/repo"
+                placeholder="owner/repo or github.com URL"
                 autoComplete="off"
+                autoFocus
                 onChange={(event) => setGithubRepo(event.target.value)}
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="projectName">Name</Label>
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="projectName"
+                className="text-dust-grey-300 text-xs font-medium uppercase tracking-wide"
+              >
+                Project name
+              </Label>
               <Input
                 id="projectName"
                 value={name}
-                placeholder="Project name"
+                placeholder="my-project"
                 autoComplete="off"
                 onChange={(event) => {
                   setName(event.target.value);
@@ -176,67 +207,85 @@ export default function CreateProjectPanel({
             </div>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="askewStack">Askew stack</Label>
-              <Input
-                id="askewStack"
-                readOnly
-                value={inspection?.stackName ?? ''}
-                placeholder={
-                  isInspecting ? 'Inspecting...' : 'Not detected yet'
-                }
-              />
+          {/* Detected / inspecting section */}
+          {showDetectedSection && (
+            <div
+              className={cn(
+                'rounded-md border px-4 py-3 transition-colors',
+                inspection
+                  ? 'border-pine-teal-800/60 bg-pine-teal-950/40'
+                  : 'border-dust-grey-800 bg-dust-grey-900/30',
+              )}
+            >
+              {isInspecting ? (
+                <div className="flex items-center gap-2 text-xs text-dust-grey-400">
+                  <LoaderCircle
+                    size={13}
+                    className="animate-spin text-pine-teal-500"
+                  />
+                  <span>
+                    Reading{' '}
+                    <span className="font-mono text-dust-grey-300">
+                      askew.stack.toml
+                    </span>
+                    …
+                  </span>
+                </div>
+              ) : inspection ? (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-1.5 text-xs text-pine-teal-400">
+                    <CheckCircle2 size={13} />
+                    <span>
+                      Detected from{' '}
+                      <span className="font-mono text-pine-teal-300">
+                        {inspection.configBranch}
+                      </span>{' '}
+                      in{' '}
+                      <span className="font-mono text-pine-teal-300">
+                        {inspection.normalizedRepo}
+                      </span>
+                    </span>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <DetectedField
+                      label="Askew stack"
+                      value={inspection.stackName}
+                    />
+                    <DetectedField
+                      label="Dev service"
+                      value={inspection.devService}
+                    />
+                    <DetectedField
+                      label="Agent"
+                      value={inspection.agent ?? ''}
+                    />
+                  </div>
+                </div>
+              ) : null}
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="devService">Dev service</Label>
-              <Input
-                id="devService"
-                readOnly
-                value={inspection?.devService ?? ''}
-                placeholder={
-                  isInspecting ? 'Inspecting...' : 'Not detected yet'
-                }
-              />
-            </div>
-          </div>
+          )}
 
-          {inspection ? (
-            <p className="text-xs text-dust-grey-600">
-              Loaded from{' '}
-              <span className="font-mono">{inspection.configBranch}</span>{' '}
-              branch in{' '}
-              <span className="font-mono">{inspection.normalizedRepo}</span>.
-            </p>
-          ) : null}
-
-          {isInspecting ? (
-            <p className="text-xs text-dust-grey-600 flex items-center gap-2">
-              <LoaderCircle size={12} className="animate-spin" />
-              Reading askew.stack.toml...
-            </p>
-          ) : null}
-
-          {inspectError ? (
-            <p className="text-xs text-rose-300 flex items-center gap-2">
-              <AlertCircle size={12} />
+          {/* Error messages */}
+          {inspectError && (
+            <div className="flex items-center gap-2 rounded-md border border-rose-900/50 bg-rose-950/30 px-4 py-2.5 text-xs text-rose-300">
+              <AlertCircle size={13} className="shrink-0" />
               {inspectError}
-            </p>
-          ) : null}
+            </div>
+          )}
 
-          {submitError ? (
-            <p className="text-xs text-rose-300 flex items-center gap-2">
-              <AlertCircle size={12} />
+          {submitError && (
+            <div className="flex items-center gap-2 rounded-md border border-rose-900/50 bg-rose-950/30 px-4 py-2.5 text-xs text-rose-300">
+              <AlertCircle size={13} className="shrink-0" />
               {submitError}
-            </p>
-          ) : null}
+            </div>
+          )}
 
-          <div className="flex items-center justify-end gap-2">
+          {/* Actions */}
+          <div className="flex items-center justify-end gap-2 pt-1">
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="sm"
-              className="text-dust-grey-200 hover:bg-dust-grey-900 hover:text-dust-grey-100"
               onClick={closePanel}
               disabled={isSubmitting}
             >
@@ -255,7 +304,7 @@ export default function CreateProjectPanel({
               }
             >
               {isSubmitting ? (
-                <LoaderCircle size={12} className="animate-spin" />
+                <LoaderCircle size={13} className="animate-spin" />
               ) : null}
               Create project
             </Button>
@@ -263,6 +312,19 @@ export default function CreateProjectPanel({
         </form>
       </CardContent>
     </Card>
+  );
+}
+
+function DetectedField({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="space-y-0.5">
+      <p className="text-[10px] font-medium uppercase tracking-wide text-dust-grey-500">
+        {label}
+      </p>
+      <p className="truncate font-mono text-xs text-dust-grey-200">
+        {value || '—'}
+      </p>
+    </div>
   );
 }
 

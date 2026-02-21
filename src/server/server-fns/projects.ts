@@ -51,6 +51,7 @@ export const createProject = createServerFn({ method: 'POST' })
         githubRepo: inspection.normalizedRepo,
         askewStack: inspection.stackName,
         devService: inspection.devService,
+        agent: inspection.agent,
       })
       .returning();
 
@@ -71,6 +72,7 @@ interface ParsedGitHubRepo {
 interface ParsedAskewConfig {
   stackName: string;
   devService: string;
+  agent: string | undefined;
 }
 
 interface AskewStackConfigFile {
@@ -89,6 +91,7 @@ async function inspectGitHubRepoConfig(githubRepoInput: string) {
     suggestedName: parsedRepo.suggestedName,
     stackName: parsedConfig.stackName,
     devService: parsedConfig.devService,
+    agent: parsedConfig.agent,
     configBranch: config.branch,
   };
 }
@@ -207,6 +210,7 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
   let section = 'root';
   let stackName: string | undefined;
   let devService: string | undefined;
+  let agent: string | undefined;
   let hasDevServerSection = false;
   let currentService: Record<string, string | undefined> | undefined;
   const services: Array<Record<string, string | undefined>> = [];
@@ -275,6 +279,10 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
       hasDevServerSection = true;
     }
 
+    if (section === 'dev_server' && key === 'agent' && !agent) {
+      agent = parsedValue;
+    }
+
     if (section === 'services' && currentService) {
       currentService[key] = parsedValue;
     }
@@ -319,6 +327,7 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
   return {
     stackName,
     devService,
+    agent,
   };
 }
 

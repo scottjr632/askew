@@ -7,6 +7,7 @@ export const projectsTable = pgTable('projects', {
   githubRepo: varchar({ length: 255 }),
   askewStack: varchar({ length: 255 }),
   devService: varchar({ length: 255 }),
+  agent: varchar({ length: 64 }),
   railwayProjectID: varchar({ length: 36 }),
 });
 

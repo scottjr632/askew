@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { getProjects } from '@/server/server-fns/projects';
+import CreateProjectPanel from '@/components/CreateProjectPanel';
 import ProjectsTable from '@/components/ProjectsTable';
 import { Button } from '@/components/ui/button';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 
 export const Route = createFileRoute('/')({
@@ -14,6 +16,12 @@ export const Route = createFileRoute('/')({
 
 function StacksPage() {
   const { projects } = Route.useLoaderData();
+  const router = useRouter();
+  const [isCreatePanelOpen, setIsCreatePanelOpen] = useState(false);
+
+  async function onProjectCreated() {
+    await router.invalidate();
+  }
 
   return (
     <div className="min-h-screen bg-dust-grey-950 text-dust-grey-100">
@@ -24,12 +32,24 @@ function StacksPage() {
               Projects
             </h1>
           </div>
-          <Button size="xs" variant="primary">
+          <Button
+            size="xs"
+            variant="primary"
+            onClick={() => setIsCreatePanelOpen(true)}
+          >
             <Plus size={13} />
             New Project
           </Button>
         </div>
-        <ProjectsTable projectsPromise={projects} />
+        <CreateProjectPanel
+          open={isCreatePanelOpen}
+          onOpenChange={setIsCreatePanelOpen}
+          onProjectCreated={onProjectCreated}
+        />
+        <ProjectsTable
+          projectsPromise={projects}
+          onCreateProjectClick={() => setIsCreatePanelOpen(true)}
+        />
       </main>
     </div>
   );

@@ -18,14 +18,16 @@ type Project = Awaited<ProjectsPromise>[number];
 
 export default function ProjectsTable({
   projectsPromise,
+  onCreateProjectClick,
 }: {
   projectsPromise: ProjectsPromise;
+  onCreateProjectClick?: () => void;
 }) {
   return (
     <Await promise={projectsPromise} fallback={<ProjectsTableSkeleton />}>
       {(projects) =>
         projects.length === 0 ? (
-          <EmptyState />
+          <EmptyState onCreateProjectClick={onCreateProjectClick} />
         ) : (
           <>
             <ProjectsGrid projects={projects} />
@@ -57,7 +59,7 @@ function ProjectsGrid({ projects }: { projects: Project[] }) {
 }
 
 function ProjectsTableSkeleton() {
-  const rowWidths = ['w-40', 'w-32', 'w-44', 'w-36'];
+  const rowWidths = ['w-40', 'w-36', 'w-28', 'w-24'];
 
   return (
     <Card className="border-dust-grey-800 bg-dust-grey-900/40 py-0 shadow-none">
@@ -75,7 +77,13 @@ function ProjectsTableSkeleton() {
                     className={`h-3 rounded bg-dust-grey-800/90 ${nameWidth}`}
                   />
                 </TableCell>
-                <TableCell className="hidden sm:table-cell px-4 py-3.5 w-56">
+                <TableCell className="hidden md:table-cell px-4 py-3.5 w-72">
+                  <Skeleton className="h-3 rounded bg-dust-grey-800/80 w-full" />
+                </TableCell>
+                <TableCell className="hidden sm:table-cell px-4 py-3.5 w-40">
+                  <Skeleton className="h-3 rounded bg-dust-grey-800/80 w-full" />
+                </TableCell>
+                <TableCell className="hidden lg:table-cell px-4 py-3.5 w-36">
                   <Skeleton className="h-3 rounded bg-dust-grey-800/80 w-full" />
                 </TableCell>
                 <TableCell className="px-4 py-3.5 w-12">
@@ -97,8 +105,14 @@ function ProjectsTableHeader() {
         <TableHead className="h-9 px-4 text-xs font-medium text-dust-grey-600 uppercase tracking-wider">
           name
         </TableHead>
-        <TableHead className="hidden sm:table-cell h-9 w-56 px-4 text-xs font-medium text-dust-grey-600 uppercase tracking-wider">
-          railway project id
+        <TableHead className="hidden md:table-cell h-9 w-72 px-4 text-xs font-medium text-dust-grey-600 uppercase tracking-wider">
+          github repo
+        </TableHead>
+        <TableHead className="hidden sm:table-cell h-9 w-40 px-4 text-xs font-medium text-dust-grey-600 uppercase tracking-wider">
+          askew stack
+        </TableHead>
+        <TableHead className="hidden lg:table-cell h-9 w-36 px-4 text-xs font-medium text-dust-grey-600 uppercase tracking-wider">
+          dev service
         </TableHead>
         <TableHead className="h-9 w-12 px-4" />
       </TableRow>
@@ -115,9 +129,21 @@ function ProjectRow({ project }: { project: Project }) {
         </span>
       </TableCell>
 
-      <TableCell className="hidden sm:table-cell px-4 py-3.5 w-56">
+      <TableCell className="hidden md:table-cell px-4 py-3.5 w-72">
         <span className="text-xs text-dust-grey-500 font-mono truncate block">
-          {project.railwayProjectID}
+          {project.githubRepo ?? '—'}
+        </span>
+      </TableCell>
+
+      <TableCell className="hidden sm:table-cell px-4 py-3.5 w-40">
+        <span className="text-xs text-dust-grey-500 truncate block">
+          {project.askewStack ?? '—'}
+        </span>
+      </TableCell>
+
+      <TableCell className="hidden lg:table-cell px-4 py-3.5 w-36">
+        <span className="text-xs text-dust-grey-500 font-mono truncate block">
+          {project.devService ?? '—'}
         </span>
       </TableCell>
 
@@ -131,7 +157,11 @@ function ProjectRow({ project }: { project: Project }) {
   );
 }
 
-function EmptyState() {
+function EmptyState({
+  onCreateProjectClick,
+}: {
+  onCreateProjectClick?: () => void;
+}) {
   return (
     <Card className="border-dust-grey-800 bg-dust-grey-900/40 py-0 shadow-none">
       <CardContent className="flex flex-col items-center justify-center py-20 text-center">
@@ -142,9 +172,15 @@ function EmptyState() {
           No projects yet
         </p>
         <p className="text-xs text-dust-grey-600 max-w-xs">
-          Create a project to connect a Railway project ID to Askew.
+          Create a project from a GitHub repo to detect its Askew stack and dev
+          service.
         </p>
-        <Button variant="primary" size="sm" className="mt-5">
+        <Button
+          variant="primary"
+          size="sm"
+          className="mt-5"
+          onClick={onCreateProjectClick}
+        >
           <Plus size={13} />
           Create your first project
         </Button>

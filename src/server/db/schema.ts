@@ -4,7 +4,10 @@ import { integer, pgTable, varchar } from 'drizzle-orm/pg-core';
 export const projectsTable = pgTable('projects', {
   id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
   name: varchar({ length: 255 }).notNull(),
-  railwayProjectID: varchar({ length: 36 }).notNull(),
+  githubRepo: varchar({ length: 255 }),
+  askewStack: varchar({ length: 255 }),
+  devService: varchar({ length: 255 }),
+  railwayProjectID: varchar({ length: 36 }),
 });
 
 export const stacks = pgTable('stacks', {

@@ -3,3 +3,10 @@
 ## UI Work
 - For any task touching UI, styles, or components, read `docs/ui-components.md` first.
 - Treat `docs/ui-components.md` as the project source of truth for shadcn usage, theme rules, button variants, and verification commands.
+
+## Railway GraphQL Work
+- For Railway GraphQL calls, always use Relay operations and generated Relay types.
+- Do not hand-roll Railway GraphQL query strings and response interfaces in server functions.
+- Use `makeRailwayGraphQLRequest` for Railway operations.
+- After adding or changing Railway GraphQL operations, run `pnpm relay` and use the generated files in `src/server/server-fns/__generated__/`.
+- When importing `graphql` from `relay-runtime` in server code, use default import + destructuring (`import RelayRuntime from 'relay-runtime'; const { graphql } = RelayRuntime;`) to avoid CommonJS named-export issues in Vite.

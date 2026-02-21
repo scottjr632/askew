@@ -46,7 +46,7 @@ importers:
         version: 0.561.0(react@19.2.4)
       nitro:
         specifier: npm:nitro-nightly@latest
-        version: nitro-nightly@3.0.1-20260218-223755-775e512e(dotenv@17.3.1)(drizzle-orm@0.45.1(@types/pg@8.16.0)(pg@8.18.0))(jiti@2.6.1)(lru-cache@11.2.6)(rollup@4.57.1)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(tsx@4.21.0))
+        version: nitro-nightly@3.0.1-20260219-081345-4df7aab2(dotenv@17.3.1)(drizzle-orm@0.45.1(@types/pg@8.16.0)(pg@8.18.0))(jiti@2.6.1)(lru-cache@11.2.6)(rollup@4.57.1)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(tsx@4.21.0))
       pg:
         specifier: ^8.18.0
         version: 8.18.0
@@ -2628,8 +2628,8 @@ packages:
   nf3@0.3.10:
     resolution: {integrity: sha512-UlqmHkZiHGgSkRj17yrOXEsSu5ECvtlJ3Xm1W5WsWrTKgu9m7OjrMZh9H/ME2LcWrTlMD0/vmmNVpyBG4yRdGg==}
 
-  nitro-nightly@3.0.1-20260218-223755-775e512e:
-    resolution: {integrity: sha512-W1l+7EGpNDw2TzTRGsecWWXCz4g0FJCjdczQOTxBaRvJ03vP/Q1YtQyrKcgN5BlA5LHPJ3dqH2Tl7ZLf8lo93A==}
+  nitro-nightly@3.0.1-20260219-081345-4df7aab2:
+    resolution: {integrity: sha512-H32F+NLO4/SNrkLcE6Xe1fJElF6UuMynL7Mi6uUynOb2v52ee5KpZ8WEuOqm+DvHzmafFUrrVag+01Ti15j/hA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
@@ -5712,7 +5712,7 @@ snapshots:
 
   nf3@0.3.10: {}
 
-  nitro-nightly@3.0.1-20260218-223755-775e512e(dotenv@17.3.1)(drizzle-orm@0.45.1(@types/pg@8.16.0)(pg@8.18.0))(jiti@2.6.1)(lru-cache@11.2.6)(rollup@4.57.1)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(tsx@4.21.0)):
+  nitro-nightly@3.0.1-20260219-081345-4df7aab2(dotenv@17.3.1)(drizzle-orm@0.45.1(@types/pg@8.16.0)(pg@8.18.0))(jiti@2.6.1)(lru-cache@11.2.6)(rollup@4.57.1)(vite@7.3.1(@types/node@22.19.11)(jiti@2.6.1)(lightningcss@1.31.1)(tsx@4.21.0)):
     dependencies:
       consola: 3.4.2
       crossws: 0.4.4(srvx@0.11.7)

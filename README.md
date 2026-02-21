@@ -58,6 +58,9 @@ Add components using the latest version of [Shadcn](https://ui.shadcn.com/).
 pnpm dlx shadcn@latest add button
 ```
 
+Project-specific UI standards (theme + component conventions):
+- `docs/ui-components.md`
+
 
 
 ## Routing

@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
-import { Layers, Plus } from 'lucide-react';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Layers } from 'lucide-react';
+import { buttonVariants } from '@/components/ui/button';
 
 export default function Header() {
   const navLinkClass = buttonVariants({
@@ -28,14 +28,9 @@ export default function Header() {
             }),
           }}
         >
-          Stacks
+          Projects
         </Link>
       </nav>
-
-      <Button size="xs" variant="primary">
-        <Plus size={13} />
-        New Stack
-      </Button>
     </header>
   );
 }

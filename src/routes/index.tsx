@@ -21,15 +21,12 @@ function StacksPage() {
         <div className="flex items-center justify-between mb-8">
           <div>
             <h1 className="text-lg font-semibold text-dust-grey-100 tracking-tight">
-              Stacks
+              Projects
             </h1>
-            <p className="text-xs text-dust-grey-500 mt-0.5">
-              Reusable environment templates for AI agent workspaces
-            </p>
           </div>
           <Button size="xs" variant="primary">
             <Plus size={13} />
-            New Stack
+            New Project
           </Button>
         </div>
         <ProjectsTable projectsPromise={projects} />

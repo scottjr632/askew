@@ -41,14 +41,15 @@ const STACK_CREATION_STEP_IDS = [
 
 type StackCreationStepId = (typeof STACK_CREATION_STEP_IDS)[number];
 
-const STACK_CREATION_STEPS: Array<{ id: StackCreationStepId; label: string }> = [
-  { id: 'inspect_config', label: 'Inspect stack config' },
-  { id: 'resolve_environment', label: 'Resolve Railway environment' },
-  { id: 'create_stack_services', label: 'Create or reuse stack services' },
-  { id: 'create_dev_server', label: 'Create dev server service' },
-  { id: 'apply_relationships', label: 'Apply service relationships' },
-  { id: 'persist_stack', label: 'Save stack record' },
-];
+const STACK_CREATION_STEPS: Array<{ id: StackCreationStepId; label: string }> =
+  [
+    { id: 'inspect_config', label: 'Inspect stack config' },
+    { id: 'resolve_environment', label: 'Resolve Railway environment' },
+    { id: 'create_stack_services', label: 'Create or reuse stack services' },
+    { id: 'create_dev_server', label: 'Create dev server service' },
+    { id: 'apply_relationships', label: 'Apply service relationships' },
+    { id: 'persist_stack', label: 'Save stack record' },
+  ];
 
 export const Route = createFileRoute('/projects/$projectId')({
   loader: async ({ params }) => {
@@ -730,18 +731,20 @@ function ProjectDetailPage() {
                 <Card className="border-dust-grey-800 bg-dust-grey-900/40 py-0 shadow-none">
                   <CardContent className="p-0">
                     {deleteStackError ? (
-                      <ErrorBanner className="m-4">{deleteStackError}</ErrorBanner>
+                      <ErrorBanner className="m-4">
+                        {deleteStackError}
+                      </ErrorBanner>
                     ) : null}
                     {stacks.length ? (
                       <ul className="divide-y divide-dust-grey-800">
                         {stacks.map((stack) => (
-                          <li key={stack.id} className="px-5 py-4">
+                          <li key={stack.id} className="px-5 py-4 space-y-3">
                             <div className="flex items-start justify-between gap-4">
                               <div className="min-w-0">
                                 <p className="text-sm font-medium text-dust-grey-100 truncate">
                                   {stack.name}
                                 </p>
-                                <div className="flex items-center gap-2 mt-1">
+                                <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                                   <span className="inline-flex items-center rounded-full border border-dust-grey-700 bg-dust-grey-900 px-2 py-0.5 text-[10px] font-medium text-dust-grey-400">
                                     {stack.environmentMode === 'existing'
                                       ? 'existing env'
@@ -751,68 +754,65 @@ function ProjectDetailPage() {
                                     {stack.railwayEnvironmentName ??
                                       'Unknown environment'}
                                   </span>
-                                  {project.railwayProjectID &&
-                                  stack.railwayEnvironmentID ? (
-                                    <>
-                                      <Button
-                                        asChild
-                                        size="xs"
-                                        variant="outline-dark"
-                                      >
-                                        <a
-                                          href={getRailwayEnvironmentUrl(
-                                            project.railwayProjectID,
-                                            stack.railwayEnvironmentID,
-                                          )}
-                                          target="_blank"
-                                          rel="noreferrer"
-                                        >
-                                          Open env
-                                        </a>
-                                      </Button>
-                                      <Button
-                                        type="button"
-                                        size="xs"
-                                        variant="outline-dark"
-                                        disabled={deletingStackId === stack.id}
-                                        onClick={() =>
-                                          onDeleteStack({
-                                            stackId: stack.id,
-                                            stackName: stack.name,
-                                            environmentName:
-                                              stack.railwayEnvironmentName,
-                                          })
-                                        }
-                                      >
-                                        {deletingStackId === stack.id ? (
-                                          <LoaderCircle
-                                            size={13}
-                                            className="animate-spin"
-                                          />
-                                        ) : null}
-                                        Delete
-                                      </Button>
-                                    </>
+                                  {stack.agent ? (
+                                    <span className="inline-flex items-center rounded-full bg-dust-grey-800 px-2 py-0.5 text-[10px] font-medium text-dust-grey-500">
+                                      {stack.agent}
+                                    </span>
+                                  ) : null}
+                                  {stack.devService ? (
+                                    <span className="text-[11px] font-mono text-dust-grey-600 truncate">
+                                      {stack.devService}
+                                    </span>
                                   ) : null}
                                 </div>
-                                {stack.devService || stack.agent ? (
-                                  <p className="mt-1 text-[11px] text-dust-grey-500 font-mono truncate">
-                                    {stack.devService ? `dev: ${stack.devService}` : ''}
-                                    {stack.devService && stack.agent ? ' • ' : ''}
-                                    {stack.agent ? `agent: ${stack.agent}` : ''}
-                                  </p>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {project.railwayProjectID &&
+                                stack.railwayEnvironmentID ? (
+                                  <Button
+                                    asChild
+                                    size="xs"
+                                    variant="outline-dark"
+                                  >
+                                    <a
+                                      href={getRailwayEnvironmentUrl(
+                                        project.railwayProjectID,
+                                        stack.railwayEnvironmentID,
+                                      )}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                    >
+                                      <Train size={13} />
+                                      Environment
+                                    </a>
+                                  </Button>
+                                ) : null}
+                                {project.railwayProjectID &&
+                                stack.railwayEnvironmentID ? (
+                                  <Button
+                                    type="button"
+                                    size="xs"
+                                    variant="destructive"
+                                    disabled={deletingStackId === stack.id}
+                                    onClick={() =>
+                                      onDeleteStack({
+                                        stackId: stack.id,
+                                        stackName: stack.name,
+                                        environmentName:
+                                          stack.railwayEnvironmentName,
+                                      })
+                                    }
+                                  >
+                                    {deletingStackId === stack.id ? (
+                                      <LoaderCircle
+                                        size={13}
+                                        className="animate-spin"
+                                      />
+                                    ) : null}
+                                    Delete
+                                  </Button>
                                 ) : null}
                               </div>
-                              {stack.railwayDevServiceID ? (
-                                <div className="text-right shrink-0">
-                                  <p className="text-[10px] font-medium uppercase tracking-wide text-dust-grey-600">
-                                    Dev server
-                                  </p>
-                                  <p className="font-mono text-xs text-dust-grey-400 mt-0.5">
-                                    {stack.railwayDevServiceID.slice(0, 8)}...
-                                  </p>
-                                </div>
-                              ) : null}
                             </div>
                           </li>
                         ))}
@@ -1078,9 +1078,15 @@ function StackCreationProgress({
               className="flex items-center gap-2 text-xs text-dust-grey-400"
             >
               {status === 'complete' ? (
-                <CheckCircle2 size={13} className="shrink-0 text-pine-teal-400" />
+                <CheckCircle2
+                  size={13}
+                  className="shrink-0 text-pine-teal-400"
+                />
               ) : status === 'in_progress' ? (
-                <LoaderCircle size={13} className="shrink-0 animate-spin text-pine-teal-500" />
+                <LoaderCircle
+                  size={13}
+                  className="shrink-0 animate-spin text-pine-teal-500"
+                />
               ) : status === 'failed' ? (
                 <AlertCircle size={13} className="shrink-0 text-rose-300" />
               ) : (

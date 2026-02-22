@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -129,7 +129,9 @@ function ProjectDetailPage() {
   >('idle');
   const [failedStackStepId, setFailedStackStepId] =
     useState<StackCreationStepId | null>(null);
+  const [runningStackStepIndex, setRunningStackStepIndex] = useState(0);
   const [isCreateFormOpen, setIsCreateFormOpen] = useState(false);
+  const stackProgressTimer = useRef<number | null>(null);
   const effectiveSelectedEnvironmentId =
     selectedEnvironmentId &&
     railwayEnvironments.some(
@@ -208,7 +210,22 @@ function ProjectDetailPage() {
     setCreateStackError(null);
     setStackCreatePhase('running');
     setFailedStackStepId(null);
+    setRunningStackStepIndex(0);
     setIsCreatingStack(true);
+    const startedAt = Date.now();
+    if (typeof window !== 'undefined') {
+      if (stackProgressTimer.current) {
+        window.clearInterval(stackProgressTimer.current);
+      }
+      stackProgressTimer.current = window.setInterval(() => {
+        const elapsedMs = Date.now() - startedAt;
+        const nextIndex = Math.min(
+          STACK_CREATION_STEPS.length - 1,
+          Math.floor(elapsedMs / 3000),
+        );
+        setRunningStackStepIndex(nextIndex);
+      }, 600);
+    }
 
     try {
       await createStackForProject({
@@ -224,6 +241,7 @@ function ProjectDetailPage() {
         },
       });
       setStackCreatePhase('success');
+      setRunningStackStepIndex(STACK_CREATION_STEPS.length - 1);
       setIsCreateFormOpen(false);
       await router.invalidate();
     } catch (error) {
@@ -233,6 +251,10 @@ function ProjectDetailPage() {
       setFailedStackStepId(stepId);
       setCreateStackError(stripStackStepPrefix(rawMessage));
     } finally {
+      if (typeof window !== 'undefined' && stackProgressTimer.current) {
+        window.clearInterval(stackProgressTimer.current);
+        stackProgressTimer.current = null;
+      }
       setIsCreatingStack(false);
     }
   }
@@ -504,6 +526,7 @@ function ProjectDetailPage() {
                         <StackCreationProgress
                           phase={stackCreatePhase}
                           failedStepId={failedStackStepId}
+                          runningStepIndex={runningStackStepIndex}
                           visible={
                             isCreatingStack ||
                             stackCreatePhase === 'failed' ||
@@ -686,6 +709,25 @@ function ProjectDetailPage() {
                                     {stack.railwayEnvironmentName ??
                                       'Unknown environment'}
                                   </span>
+                                  {project.railwayProjectID &&
+                                  stack.railwayEnvironmentID ? (
+                                    <Button
+                                      asChild
+                                      size="xs"
+                                      variant="outline-dark"
+                                    >
+                                      <a
+                                        href={getRailwayEnvironmentUrl(
+                                          project.railwayProjectID,
+                                          stack.railwayEnvironmentID,
+                                        )}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                      >
+                                        Open env
+                                      </a>
+                                    </Button>
+                                  ) : null}
                                 </div>
                                 {stack.devService || stack.agent ? (
                                   <p className="mt-1 text-[11px] text-dust-grey-500 font-mono truncate">
@@ -920,10 +962,12 @@ function ErrorBanner({
 function StackCreationProgress({
   phase,
   failedStepId,
+  runningStepIndex,
   visible,
 }: {
   phase: 'idle' | 'running' | 'failed' | 'success';
   failedStepId: StackCreationStepId | null;
+  runningStepIndex: number;
   visible: boolean;
 }) {
   if (!visible) {
@@ -945,7 +989,11 @@ function StackCreationProgress({
             'pending';
 
           if (phase === 'running') {
-            status = index === 0 ? 'in_progress' : 'pending';
+            if (index < runningStepIndex) {
+              status = 'complete';
+            } else if (index === runningStepIndex) {
+              status = 'in_progress';
+            }
           } else if (phase === 'success') {
             status = 'complete';
           } else if (phase === 'failed' && failedStepIndex >= 0) {
@@ -1016,6 +1064,10 @@ function NotFoundState() {
 
 function getRailwayProjectUrl(projectId: string) {
   return `https://railway.com/project/${projectId}`;
+}
+
+function getRailwayEnvironmentUrl(projectId: string, environmentId: string) {
+  return `${getRailwayProjectUrl(projectId)}?environmentId=${environmentId}`;
 }
 
 function getErrorMessage(error: unknown) {

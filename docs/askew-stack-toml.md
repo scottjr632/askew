@@ -57,6 +57,7 @@ Common keys:
 
 - `image` or `dockerfile`/`dockerfile_path`.
 - Prefer exactly one of `image` or `dockerfile`.
+- `root_directory` (optional): Build context path relative to repo root. If omitted and `dockerfile` includes a subdirectory path, Askew infers context from that directory.
 
 Dev source rule:
 
@@ -157,6 +158,7 @@ Prefer inline relationships in new files.
 - Use one relationship line per env var.
 - Avoid comments inside relationship expressions.
 - Prefer `dockerfile` over `dockerfile_path` in new files.
+- Prefer `root_directory` over `rootDirectory` in new files.
 - Prefer `template_id` over `templateId` in new files.
 
 ## Validation Checklist
@@ -168,9 +170,10 @@ Before committing a TOML change, verify:
 3. The selected dev service may optionally define `dev.start_dev_command` (Askew auto-configures a default when omitted).
 4. If dev-run mode is intended, `dev.path` and `dev.install_command` are present.
 5. Every container service has `image` or `dockerfile`.
-6. Every managed service has `template_id`.
-7. Every inline relationship target var is non-empty.
-8. Every relationship reference points to an existing logical service name.
+6. If a container uses a nested `dockerfile`, set `root_directory` (or verify Askew inference matches your desired build context).
+7. Every managed service has `template_id`.
+8. Every inline relationship target var is non-empty.
+9. Every relationship reference points to an existing logical service name.
 
 ## Full Example (Dockerfile-first)
 

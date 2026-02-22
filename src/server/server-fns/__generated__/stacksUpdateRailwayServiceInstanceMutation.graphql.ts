@@ -9,17 +9,8 @@
 // @ts-nocheck
 
 import type { ConcreteRequest } from 'relay-runtime';
-export type Builder =
-  | 'HEROKU'
-  | 'NIXPACKS'
-  | 'PAKETO'
-  | 'RAILPACK'
-  | '%future added value';
-export type RestartPolicyType =
-  | 'ALWAYS'
-  | 'NEVER'
-  | 'ON_FAILURE'
-  | '%future added value';
+export type Builder = "HEROKU" | "NIXPACKS" | "PAKETO" | "RAILPACK" | "%future added value";
+export type RestartPolicyType = "ALWAYS" | "NEVER" | "ON_FAILURE" | "%future added value";
 export type ServiceInstanceUpdateInput = {
   buildCommand?: string | null | undefined;
   builder?: Builder | null | undefined;
@@ -66,75 +57,83 @@ export type stacksUpdateRailwayServiceInstanceMutation = {
   variables: stacksUpdateRailwayServiceInstanceMutation$variables;
 };
 
-const node: ConcreteRequest = (function () {
-  var v0 = {
-      defaultValue: null,
-      kind: 'LocalArgument',
-      name: 'environmentId',
-    },
-    v1 = {
-      defaultValue: null,
-      kind: 'LocalArgument',
-      name: 'input',
-    },
-    v2 = {
-      defaultValue: null,
-      kind: 'LocalArgument',
-      name: 'serviceId',
-    },
-    v3 = [
+const node: ConcreteRequest = (function(){
+var v0 = {
+  "defaultValue": null,
+  "kind": "LocalArgument",
+  "name": "environmentId"
+},
+v1 = {
+  "defaultValue": null,
+  "kind": "LocalArgument",
+  "name": "input"
+},
+v2 = {
+  "defaultValue": null,
+  "kind": "LocalArgument",
+  "name": "serviceId"
+},
+v3 = [
+  {
+    "alias": null,
+    "args": [
       {
-        alias: null,
-        args: [
-          {
-            kind: 'Variable',
-            name: 'environmentId',
-            variableName: 'environmentId',
-          },
-          {
-            kind: 'Variable',
-            name: 'input',
-            variableName: 'input',
-          },
-          {
-            kind: 'Variable',
-            name: 'serviceId',
-            variableName: 'serviceId',
-          },
-        ],
-        kind: 'ScalarField',
-        name: 'serviceInstanceUpdate',
-        storageKey: null,
+        "kind": "Variable",
+        "name": "environmentId",
+        "variableName": "environmentId"
       },
-    ];
-  return {
-    fragment: {
-      argumentDefinitions: [v0 /*: any*/, v1 /*: any*/, v2 /*: any*/],
-      kind: 'Fragment',
-      metadata: null,
-      name: 'stacksUpdateRailwayServiceInstanceMutation',
-      selections: v3 /*: any*/,
-      type: 'Mutation',
-      abstractKey: null,
-    },
-    kind: 'Request',
-    operation: {
-      argumentDefinitions: [v0 /*: any*/, v2 /*: any*/, v1 /*: any*/],
-      kind: 'Operation',
-      name: 'stacksUpdateRailwayServiceInstanceMutation',
-      selections: v3 /*: any*/,
-    },
-    params: {
-      cacheID: 'ed6d9e77960431729c47e1cd7da489d5',
-      id: null,
-      metadata: {},
-      name: 'stacksUpdateRailwayServiceInstanceMutation',
-      operationKind: 'mutation',
-      text: 'mutation stacksUpdateRailwayServiceInstanceMutation(\n  $environmentId: String!\n  $serviceId: String!\n  $input: ServiceInstanceUpdateInput!\n) {\n  serviceInstanceUpdate(environmentId: $environmentId, serviceId: $serviceId, input: $input)\n}\n',
-    },
-  };
+      {
+        "kind": "Variable",
+        "name": "input",
+        "variableName": "input"
+      },
+      {
+        "kind": "Variable",
+        "name": "serviceId",
+        "variableName": "serviceId"
+      }
+    ],
+    "kind": "ScalarField",
+    "name": "serviceInstanceUpdate",
+    "storageKey": null
+  }
+];
+return {
+  "fragment": {
+    "argumentDefinitions": [
+      (v0/*: any*/),
+      (v1/*: any*/),
+      (v2/*: any*/)
+    ],
+    "kind": "Fragment",
+    "metadata": null,
+    "name": "stacksUpdateRailwayServiceInstanceMutation",
+    "selections": (v3/*: any*/),
+    "type": "Mutation",
+    "abstractKey": null
+  },
+  "kind": "Request",
+  "operation": {
+    "argumentDefinitions": [
+      (v0/*: any*/),
+      (v2/*: any*/),
+      (v1/*: any*/)
+    ],
+    "kind": "Operation",
+    "name": "stacksUpdateRailwayServiceInstanceMutation",
+    "selections": (v3/*: any*/)
+  },
+  "params": {
+    "cacheID": "ed6d9e77960431729c47e1cd7da489d5",
+    "id": null,
+    "metadata": {},
+    "name": "stacksUpdateRailwayServiceInstanceMutation",
+    "operationKind": "mutation",
+    "text": "mutation stacksUpdateRailwayServiceInstanceMutation(\n  $environmentId: String!\n  $serviceId: String!\n  $input: ServiceInstanceUpdateInput!\n) {\n  serviceInstanceUpdate(environmentId: $environmentId, serviceId: $serviceId, input: $input)\n}\n"
+  }
+};
 })();
 
-(node as any).hash = 'e08e777263d1eaf071c6a5ce4f5d8daf';
+(node as any).hash = "e08e777263d1eaf071c6a5ce4f5d8daf";
 
 export default node;

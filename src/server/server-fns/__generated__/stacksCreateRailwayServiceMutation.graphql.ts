@@ -43,75 +43,75 @@ export type stacksCreateRailwayServiceMutation = {
   variables: stacksCreateRailwayServiceMutation$variables;
 };
 
-const node: ConcreteRequest = (function () {
-  var v0 = [
+const node: ConcreteRequest = (function(){
+var v0 = [
+  {
+    "defaultValue": null,
+    "kind": "LocalArgument",
+    "name": "input"
+  }
+],
+v1 = [
+  {
+    "alias": null,
+    "args": [
       {
-        defaultValue: null,
-        kind: 'LocalArgument',
-        name: 'input',
-      },
+        "kind": "Variable",
+        "name": "input",
+        "variableName": "input"
+      }
     ],
-    v1 = [
+    "concreteType": "Service",
+    "kind": "LinkedField",
+    "name": "serviceCreate",
+    "plural": false,
+    "selections": [
       {
-        alias: null,
-        args: [
-          {
-            kind: 'Variable',
-            name: 'input',
-            variableName: 'input',
-          },
-        ],
-        concreteType: 'Service',
-        kind: 'LinkedField',
-        name: 'serviceCreate',
-        plural: false,
-        selections: [
-          {
-            alias: null,
-            args: null,
-            kind: 'ScalarField',
-            name: 'id',
-            storageKey: null,
-          },
-          {
-            alias: null,
-            args: null,
-            kind: 'ScalarField',
-            name: 'name',
-            storageKey: null,
-          },
-        ],
-        storageKey: null,
+        "alias": null,
+        "args": null,
+        "kind": "ScalarField",
+        "name": "id",
+        "storageKey": null
       },
-    ];
-  return {
-    fragment: {
-      argumentDefinitions: v0 /*: any*/,
-      kind: 'Fragment',
-      metadata: null,
-      name: 'stacksCreateRailwayServiceMutation',
-      selections: v1 /*: any*/,
-      type: 'Mutation',
-      abstractKey: null,
-    },
-    kind: 'Request',
-    operation: {
-      argumentDefinitions: v0 /*: any*/,
-      kind: 'Operation',
-      name: 'stacksCreateRailwayServiceMutation',
-      selections: v1 /*: any*/,
-    },
-    params: {
-      cacheID: '15715f0b5b4ab364e179dea9093ac6da',
-      id: null,
-      metadata: {},
-      name: 'stacksCreateRailwayServiceMutation',
-      operationKind: 'mutation',
-      text: 'mutation stacksCreateRailwayServiceMutation(\n  $input: ServiceCreateInput!\n) {\n  serviceCreate(input: $input) {\n    id\n    name\n  }\n}\n',
-    },
-  };
+      {
+        "alias": null,
+        "args": null,
+        "kind": "ScalarField",
+        "name": "name",
+        "storageKey": null
+      }
+    ],
+    "storageKey": null
+  }
+];
+return {
+  "fragment": {
+    "argumentDefinitions": (v0/*: any*/),
+    "kind": "Fragment",
+    "metadata": null,
+    "name": "stacksCreateRailwayServiceMutation",
+    "selections": (v1/*: any*/),
+    "type": "Mutation",
+    "abstractKey": null
+  },
+  "kind": "Request",
+  "operation": {
+    "argumentDefinitions": (v0/*: any*/),
+    "kind": "Operation",
+    "name": "stacksCreateRailwayServiceMutation",
+    "selections": (v1/*: any*/)
+  },
+  "params": {
+    "cacheID": "15715f0b5b4ab364e179dea9093ac6da",
+    "id": null,
+    "metadata": {},
+    "name": "stacksCreateRailwayServiceMutation",
+    "operationKind": "mutation",
+    "text": "mutation stacksCreateRailwayServiceMutation(\n  $input: ServiceCreateInput!\n) {\n  serviceCreate(input: $input) {\n    id\n    name\n  }\n}\n"
+  }
+};
 })();
 
-(node as any).hash = 'a326b5aeba6623e1816914257bad9973';
+(node as any).hash = "a326b5aeba6623e1816914257bad9973";
 
 export default node;

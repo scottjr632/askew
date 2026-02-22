@@ -7,6 +7,7 @@ export interface AskewStackService {
   name: string;
   image?: string;
   dockerfile?: string;
+  rootDirectory?: string;
   templateId?: string;
   templateServiceId?: string;
   language?: string;
@@ -130,6 +131,13 @@ function parseGitHubRepo(githubRepoInput: string): ParsedGitHubRepo {
 }
 
 async function getDefaultBranch(parsedRepo: ParsedGitHubRepo) {
+  const traceId = `gh-${Math.random().toString(36).slice(2, 8)}`;
+  console.info('[github:request:start]', {
+    traceId,
+    operation: 'getDefaultBranch',
+    repo: parsedRepo.normalizedRepo,
+    url: `https://api.github.com/repos/${parsedRepo.owner}/${parsedRepo.repo}`,
+  });
   const response = await fetch(
     `https://api.github.com/repos/${parsedRepo.owner}/${parsedRepo.repo}`,
     {
@@ -139,6 +147,9 @@ async function getDefaultBranch(parsedRepo: ParsedGitHubRepo) {
       },
     },
   );
+  logGitHubResponse(traceId, 'getDefaultBranch', response, {
+    repo: parsedRepo.normalizedRepo,
+  });
 
   if (response.status === 404) {
     throw new Error(
@@ -147,6 +158,12 @@ async function getDefaultBranch(parsedRepo: ParsedGitHubRepo) {
   }
 
   if (!response.ok) {
+    const body = truncateForLogs(await response.text());
+    console.error('[github:request:body]', {
+      traceId,
+      operation: 'getDefaultBranch',
+      body,
+    });
     throw new Error(
       `Failed to inspect "${parsedRepo.normalizedRepo}" (status ${response.status}).`,
     );
@@ -160,11 +177,20 @@ async function getAskewStackConfig(
   parsedRepo: ParsedGitHubRepo,
   defaultBranch: string,
 ): Promise<AskewStackConfigFile> {
+  const traceId = `gh-${Math.random().toString(36).slice(2, 8)}`;
   const branches = [...new Set([defaultBranch, 'main', 'master'])];
 
   for (const branch of branches) {
+    const url = `https://raw.githubusercontent.com/${parsedRepo.owner}/${parsedRepo.repo}/${branch}/askew.stack.toml`;
+    console.info('[github:request:start]', {
+      traceId,
+      operation: 'getAskewStackConfig',
+      repo: parsedRepo.normalizedRepo,
+      branch,
+      url,
+    });
     const response = await fetch(
-      `https://raw.githubusercontent.com/${parsedRepo.owner}/${parsedRepo.repo}/${branch}/askew.stack.toml`,
+      url,
       {
         headers: {
           Accept: 'text/plain',
@@ -172,12 +198,23 @@ async function getAskewStackConfig(
         },
       },
     );
+    logGitHubResponse(traceId, 'getAskewStackConfig', response, {
+      repo: parsedRepo.normalizedRepo,
+      branch,
+    });
 
     if (response.status === 404) {
       continue;
     }
 
     if (!response.ok) {
+      const body = truncateForLogs(await response.text());
+      console.error('[github:request:body]', {
+        traceId,
+        operation: 'getAskewStackConfig',
+        branch,
+        body,
+      });
       throw new Error(
         `Failed to load askew.stack.toml from "${parsedRepo.normalizedRepo}" on "${branch}" (status ${response.status}).`,
       );
@@ -192,6 +229,33 @@ async function getAskewStackConfig(
   throw new Error(
     `No askew.stack.toml found in "${parsedRepo.normalizedRepo}" on branches ${branches.join(', ')}.`,
   );
+}
+
+function logGitHubResponse(
+  traceId: string,
+  operation: string,
+  response: Response,
+  extra: Record<string, unknown>,
+) {
+  console.info('[github:request:response]', {
+    traceId,
+    operation,
+    status: response.status,
+    statusText: response.statusText,
+    rateLimitRemaining: response.headers.get('x-ratelimit-remaining'),
+    rateLimitReset: response.headers.get('x-ratelimit-reset'),
+    rateLimitUsed: response.headers.get('x-ratelimit-used'),
+    githubRequestId: response.headers.get('x-github-request-id'),
+    ...extra,
+  });
+}
+
+function truncateForLogs(value: string, maxLength = 1200) {
+  if (value.length <= maxLength) {
+    return value;
+  }
+
+  return `${value.slice(0, maxLength)}...<truncated>`;
 }
 
 function parseAskewConfig(source: string): ParsedAskewConfig {
@@ -465,28 +529,48 @@ function mapServiceDefinition(
   }
 
   return {
-    service: {
-      kind,
-      name: serviceName,
-      image: service.image,
-      dockerfile: service.dockerfile ?? service.dockerfile_path,
-      language:
-        service.language ?? service['dev.language'] ?? service.dev_language,
-      devPath: service['dev.path'] ?? service.dev_path ?? service.path,
-      devInstallCommand:
-        service['dev.install_command'] ??
-        service.dev_install_command ??
-        service.install_command,
-      devStartDevCommand:
-        service['dev.start_dev_command'] ??
-        service.dev_start_dev_command ??
-        service.start_dev_command,
-      devAgent: normalizeDevAgent(
-        serviceName,
-        service['dev.agent'] ?? service.dev_agent ?? service.agent,
-      ),
-    },
+    service: buildContainerServiceDefinition(serviceName, service, kind),
     relationships: parseInlineServiceRelationships(serviceName, service),
+  };
+}
+
+function buildContainerServiceDefinition(
+  serviceName: string,
+  service: Record<string, string | undefined>,
+  kind: AskewStackServiceKind,
+): AskewStackService {
+  const dockerfile = service.dockerfile ?? service.dockerfile_path;
+  const configuredRootDirectory =
+    service.root_directory ??
+    service.rootDirectory ??
+    service.build_context ??
+    service.buildContext ??
+    service.context;
+  const rootDirectory = normalizeRootDirectory(
+    configuredRootDirectory ?? inferRootDirectoryFromDockerfile(dockerfile),
+  );
+
+  return {
+    kind,
+    name: serviceName,
+    image: service.image,
+    dockerfile,
+    rootDirectory,
+    language:
+      service.language ?? service['dev.language'] ?? service.dev_language,
+    devPath: service['dev.path'] ?? service.dev_path ?? service.path,
+    devInstallCommand:
+      service['dev.install_command'] ??
+      service.dev_install_command ??
+      service.install_command,
+    devStartDevCommand:
+      service['dev.start_dev_command'] ??
+      service.dev_start_dev_command ??
+      service.start_dev_command,
+    devAgent: normalizeDevAgent(
+      serviceName,
+      service['dev.agent'] ?? service.dev_agent ?? service.agent,
+    ),
   };
 }
 
@@ -513,6 +597,37 @@ function normalizeDevAgent(serviceName: string, agent: string | undefined) {
   }
 
   return 'opencode';
+}
+
+function inferRootDirectoryFromDockerfile(dockerfile: string | undefined) {
+  if (!dockerfile) {
+    return undefined;
+  }
+
+  const normalized = dockerfile.replace(/\\/g, '/').trim();
+  const separatorIndex = normalized.lastIndexOf('/');
+  if (separatorIndex <= 0) {
+    return undefined;
+  }
+
+  return normalized.slice(0, separatorIndex);
+}
+
+function normalizeRootDirectory(rootDirectory: string | undefined) {
+  if (!rootDirectory) {
+    return undefined;
+  }
+
+  const normalized = rootDirectory
+    .replace(/\\/g, '/')
+    .trim()
+    .replace(/^\.\/+/, '')
+    .replace(/\/+$/, '');
+  if (!normalized || normalized === '.') {
+    return undefined;
+  }
+
+  return normalized;
 }
 
 function parseInlineServiceRelationships(

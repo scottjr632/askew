@@ -32,186 +32,193 @@ export type stacksRailwayEnvironmentDetailsQuery = {
   variables: stacksRailwayEnvironmentDetailsQuery$variables;
 };
 
-const node: ConcreteRequest = (function () {
-  var v0 = [
+const node: ConcreteRequest = (function(){
+var v0 = [
+  {
+    "defaultValue": null,
+    "kind": "LocalArgument",
+    "name": "environmentId"
+  },
+  {
+    "defaultValue": null,
+    "kind": "LocalArgument",
+    "name": "projectId"
+  }
+],
+v1 = [
+  {
+    "kind": "Variable",
+    "name": "id",
+    "variableName": "environmentId"
+  },
+  {
+    "kind": "Variable",
+    "name": "projectId",
+    "variableName": "projectId"
+  }
+],
+v2 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "id",
+  "storageKey": null
+},
+v3 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "name",
+  "storageKey": null
+},
+v4 = [
+  {
+    "kind": "Literal",
+    "name": "first",
+    "value": 100
+  }
+],
+v5 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "serviceId",
+  "storageKey": null
+},
+v6 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "serviceName",
+  "storageKey": null
+};
+return {
+  "fragment": {
+    "argumentDefinitions": (v0/*: any*/),
+    "kind": "Fragment",
+    "metadata": null,
+    "name": "stacksRailwayEnvironmentDetailsQuery",
+    "selections": [
       {
-        defaultValue: null,
-        kind: 'LocalArgument',
-        name: 'environmentId',
-      },
-      {
-        defaultValue: null,
-        kind: 'LocalArgument',
-        name: 'projectId',
-      },
+        "alias": null,
+        "args": (v1/*: any*/),
+        "concreteType": "Environment",
+        "kind": "LinkedField",
+        "name": "environment",
+        "plural": false,
+        "selections": [
+          (v2/*: any*/),
+          (v3/*: any*/),
+          {
+            "alias": null,
+            "args": (v4/*: any*/),
+            "concreteType": "EnvironmentServiceInstancesConnection",
+            "kind": "LinkedField",
+            "name": "serviceInstances",
+            "plural": false,
+            "selections": [
+              {
+                "alias": null,
+                "args": null,
+                "concreteType": "EnvironmentServiceInstancesConnectionEdge",
+                "kind": "LinkedField",
+                "name": "edges",
+                "plural": true,
+                "selections": [
+                  {
+                    "alias": null,
+                    "args": null,
+                    "concreteType": "ServiceInstance",
+                    "kind": "LinkedField",
+                    "name": "node",
+                    "plural": false,
+                    "selections": [
+                      (v5/*: any*/),
+                      (v6/*: any*/)
+                    ],
+                    "storageKey": null
+                  }
+                ],
+                "storageKey": null
+              }
+            ],
+            "storageKey": "serviceInstances(first:100)"
+          }
+        ],
+        "storageKey": null
+      }
     ],
-    v1 = [
+    "type": "Query",
+    "abstractKey": null
+  },
+  "kind": "Request",
+  "operation": {
+    "argumentDefinitions": (v0/*: any*/),
+    "kind": "Operation",
+    "name": "stacksRailwayEnvironmentDetailsQuery",
+    "selections": [
       {
-        kind: 'Variable',
-        name: 'id',
-        variableName: 'environmentId',
-      },
-      {
-        kind: 'Variable',
-        name: 'projectId',
-        variableName: 'projectId',
-      },
-    ],
-    v2 = {
-      alias: null,
-      args: null,
-      kind: 'ScalarField',
-      name: 'id',
-      storageKey: null,
-    },
-    v3 = {
-      alias: null,
-      args: null,
-      kind: 'ScalarField',
-      name: 'name',
-      storageKey: null,
-    },
-    v4 = [
-      {
-        kind: 'Literal',
-        name: 'first',
-        value: 100,
-      },
-    ],
-    v5 = {
-      alias: null,
-      args: null,
-      kind: 'ScalarField',
-      name: 'serviceId',
-      storageKey: null,
-    },
-    v6 = {
-      alias: null,
-      args: null,
-      kind: 'ScalarField',
-      name: 'serviceName',
-      storageKey: null,
-    };
-  return {
-    fragment: {
-      argumentDefinitions: v0 /*: any*/,
-      kind: 'Fragment',
-      metadata: null,
-      name: 'stacksRailwayEnvironmentDetailsQuery',
-      selections: [
-        {
-          alias: null,
-          args: v1 /*: any*/,
-          concreteType: 'Environment',
-          kind: 'LinkedField',
-          name: 'environment',
-          plural: false,
-          selections: [
-            v2 /*: any*/,
-            v3 /*: any*/,
-            {
-              alias: null,
-              args: v4 /*: any*/,
-              concreteType: 'EnvironmentServiceInstancesConnection',
-              kind: 'LinkedField',
-              name: 'serviceInstances',
-              plural: false,
-              selections: [
-                {
-                  alias: null,
-                  args: null,
-                  concreteType: 'EnvironmentServiceInstancesConnectionEdge',
-                  kind: 'LinkedField',
-                  name: 'edges',
-                  plural: true,
-                  selections: [
-                    {
-                      alias: null,
-                      args: null,
-                      concreteType: 'ServiceInstance',
-                      kind: 'LinkedField',
-                      name: 'node',
-                      plural: false,
-                      selections: [v5 /*: any*/, v6 /*: any*/],
-                      storageKey: null,
-                    },
-                  ],
-                  storageKey: null,
-                },
-              ],
-              storageKey: 'serviceInstances(first:100)',
-            },
-          ],
-          storageKey: null,
-        },
-      ],
-      type: 'Query',
-      abstractKey: null,
-    },
-    kind: 'Request',
-    operation: {
-      argumentDefinitions: v0 /*: any*/,
-      kind: 'Operation',
-      name: 'stacksRailwayEnvironmentDetailsQuery',
-      selections: [
-        {
-          alias: null,
-          args: v1 /*: any*/,
-          concreteType: 'Environment',
-          kind: 'LinkedField',
-          name: 'environment',
-          plural: false,
-          selections: [
-            v2 /*: any*/,
-            v3 /*: any*/,
-            {
-              alias: null,
-              args: v4 /*: any*/,
-              concreteType: 'EnvironmentServiceInstancesConnection',
-              kind: 'LinkedField',
-              name: 'serviceInstances',
-              plural: false,
-              selections: [
-                {
-                  alias: null,
-                  args: null,
-                  concreteType: 'EnvironmentServiceInstancesConnectionEdge',
-                  kind: 'LinkedField',
-                  name: 'edges',
-                  plural: true,
-                  selections: [
-                    {
-                      alias: null,
-                      args: null,
-                      concreteType: 'ServiceInstance',
-                      kind: 'LinkedField',
-                      name: 'node',
-                      plural: false,
-                      selections: [v5 /*: any*/, v6 /*: any*/, v2 /*: any*/],
-                      storageKey: null,
-                    },
-                  ],
-                  storageKey: null,
-                },
-              ],
-              storageKey: 'serviceInstances(first:100)',
-            },
-          ],
-          storageKey: null,
-        },
-      ],
-    },
-    params: {
-      cacheID: 'daff52287fa0e820b7fb133ad5a4bc15',
-      id: null,
-      metadata: {},
-      name: 'stacksRailwayEnvironmentDetailsQuery',
-      operationKind: 'query',
-      text: 'query stacksRailwayEnvironmentDetailsQuery(\n  $environmentId: String!\n  $projectId: String!\n) {\n  environment(id: $environmentId, projectId: $projectId) {\n    id\n    name\n    serviceInstances(first: 100) {\n      edges {\n        node {\n          serviceId\n          serviceName\n          id\n        }\n      }\n    }\n  }\n}\n',
-    },
-  };
+        "alias": null,
+        "args": (v1/*: any*/),
+        "concreteType": "Environment",
+        "kind": "LinkedField",
+        "name": "environment",
+        "plural": false,
+        "selections": [
+          (v2/*: any*/),
+          (v3/*: any*/),
+          {
+            "alias": null,
+            "args": (v4/*: any*/),
+            "concreteType": "EnvironmentServiceInstancesConnection",
+            "kind": "LinkedField",
+            "name": "serviceInstances",
+            "plural": false,
+            "selections": [
+              {
+                "alias": null,
+                "args": null,
+                "concreteType": "EnvironmentServiceInstancesConnectionEdge",
+                "kind": "LinkedField",
+                "name": "edges",
+                "plural": true,
+                "selections": [
+                  {
+                    "alias": null,
+                    "args": null,
+                    "concreteType": "ServiceInstance",
+                    "kind": "LinkedField",
+                    "name": "node",
+                    "plural": false,
+                    "selections": [
+                      (v5/*: any*/),
+                      (v6/*: any*/),
+                      (v2/*: any*/)
+                    ],
+                    "storageKey": null
+                  }
+                ],
+                "storageKey": null
+              }
+            ],
+            "storageKey": "serviceInstances(first:100)"
+          }
+        ],
+        "storageKey": null
+      }
+    ]
+  },
+  "params": {
+    "cacheID": "daff52287fa0e820b7fb133ad5a4bc15",
+    "id": null,
+    "metadata": {},
+    "name": "stacksRailwayEnvironmentDetailsQuery",
+    "operationKind": "query",
+    "text": "query stacksRailwayEnvironmentDetailsQuery(\n  $environmentId: String!\n  $projectId: String!\n) {\n  environment(id: $environmentId, projectId: $projectId) {\n    id\n    name\n    serviceInstances(first: 100) {\n      edges {\n        node {\n          serviceId\n          serviceName\n          id\n        }\n      }\n    }\n  }\n}\n"
+  }
+};
 })();
 
-(node as any).hash = '77863aafa9d3b2e3125203c51232e48f';
+(node as any).hash = "77863aafa9d3b2e3125203c51232e48f";
 
 export default node;

@@ -41,6 +41,7 @@ export async function makeRailwayGraphQLRequest<TQuery extends OperationType>(
   }
 
   return makeRailwayRawGraphQLRequest<TQuery['response'], TQuery['variables']>(
+    request.params.name,
     queryText,
     variables,
   );
@@ -49,12 +50,24 @@ export async function makeRailwayGraphQLRequest<TQuery extends OperationType>(
 async function makeRailwayRawGraphQLRequest<
   TData,
   TVariables extends GraphQLVariables,
->(query: string, variables: TVariables): Promise<TData> {
+>(
+  requestName: string,
+  query: string,
+  variables: TVariables,
+): Promise<TData> {
   if (!env.RAILWAY_API_KEY) {
     throw new Error(
       'Missing Railway API key. Set RAILWAY_API_KEY or RAILWAY_API_TOKEN.',
     );
   }
+
+  const requestId = `${requestName}-${Math.random().toString(36).slice(2, 8)}`;
+  const startedAt = Date.now();
+  console.info('[railway:gql:start]', {
+    requestId,
+    requestName,
+    variables: truncateForLogs(JSON.stringify(variables)),
+  });
 
   const result = await fetch(ENDPOINT, {
     method: 'POST',
@@ -66,6 +79,14 @@ async function makeRailwayRawGraphQLRequest<
   });
 
   if (!result.ok) {
+    const errorBody = truncateForLogs(await result.text());
+    console.error('[railway:gql:http-error]', {
+      requestId,
+      requestName,
+      status: result.status,
+      durationMs: Date.now() - startedAt,
+      body: errorBody,
+    });
     throw new Error(
       `Railway GraphQL request failed with status ${result.status}.`,
     );
@@ -74,12 +95,37 @@ async function makeRailwayRawGraphQLRequest<
   const payload = (await result.json()) as GraphQLPayload<TData>;
 
   if (payload.errors?.length) {
+    console.error('[railway:gql:graphql-error]', {
+      requestId,
+      requestName,
+      durationMs: Date.now() - startedAt,
+      errors: payload.errors.map((error) => error.message),
+    });
     throw new Error(payload.errors.map((error) => error.message).join('; '));
   }
 
   if (!payload.data) {
+    console.error('[railway:gql:no-data]', {
+      requestId,
+      requestName,
+      durationMs: Date.now() - startedAt,
+    });
     throw new Error('Railway GraphQL response did not include data.');
   }
 
+  console.info('[railway:gql:success]', {
+    requestId,
+    requestName,
+    durationMs: Date.now() - startedAt,
+  });
+
   return payload.data;
+}
+
+function truncateForLogs(value: string, maxLength = 2000) {
+  if (value.length <= maxLength) {
+    return value;
+  }
+
+  return `${value.slice(0, maxLength)}...<truncated>`;
 }

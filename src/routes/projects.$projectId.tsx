@@ -18,7 +18,9 @@ import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import {
   AlertCircle,
   ArrowLeft,
+  CheckCircle2,
   ChevronUp,
+  Circle,
   FolderKanban,
   Github,
   Layers,
@@ -26,6 +28,26 @@ import {
   Plus,
   Train,
 } from 'lucide-react';
+
+const STACK_CREATION_STEP_IDS = [
+  'inspect_config',
+  'resolve_environment',
+  'create_stack_services',
+  'create_dev_server',
+  'apply_relationships',
+  'persist_stack',
+] as const;
+
+type StackCreationStepId = (typeof STACK_CREATION_STEP_IDS)[number];
+
+const STACK_CREATION_STEPS: Array<{ id: StackCreationStepId; label: string }> = [
+  { id: 'inspect_config', label: 'Inspect stack config' },
+  { id: 'resolve_environment', label: 'Resolve Railway environment' },
+  { id: 'create_stack_services', label: 'Create or reuse stack services' },
+  { id: 'create_dev_server', label: 'Create dev server service' },
+  { id: 'apply_relationships', label: 'Apply service relationships' },
+  { id: 'persist_stack', label: 'Save stack record' },
+];
 
 export const Route = createFileRoute('/projects/$projectId')({
   loader: async ({ params }) => {
@@ -102,6 +124,11 @@ function ProjectDetailPage() {
   );
   const [isCreatingStack, setIsCreatingStack] = useState(false);
   const [createStackError, setCreateStackError] = useState<string | null>(null);
+  const [stackCreatePhase, setStackCreatePhase] = useState<
+    'idle' | 'running' | 'failed' | 'success'
+  >('idle');
+  const [failedStackStepId, setFailedStackStepId] =
+    useState<StackCreationStepId | null>(null);
   const [isCreateFormOpen, setIsCreateFormOpen] = useState(false);
   const effectiveSelectedEnvironmentId =
     selectedEnvironmentId &&
@@ -179,6 +206,8 @@ function ProjectDetailPage() {
     }
 
     setCreateStackError(null);
+    setStackCreatePhase('running');
+    setFailedStackStepId(null);
     setIsCreatingStack(true);
 
     try {
@@ -194,10 +223,15 @@ function ProjectDetailPage() {
           devServiceName: effectiveSelectedDevServiceName,
         },
       });
+      setStackCreatePhase('success');
       setIsCreateFormOpen(false);
       await router.invalidate();
     } catch (error) {
-      setCreateStackError(getErrorMessage(error));
+      const rawMessage = getErrorMessage(error);
+      const stepId = extractStackStepId(rawMessage);
+      setStackCreatePhase('failed');
+      setFailedStackStepId(stepId);
+      setCreateStackError(stripStackStepPrefix(rawMessage));
     } finally {
       setIsCreatingStack(false);
     }
@@ -466,6 +500,16 @@ function ProjectDetailPage() {
                               : 'Reuses existing services and deploys a new dev server.'}
                           </p>
                         </div>
+
+                        <StackCreationProgress
+                          phase={stackCreatePhase}
+                          failedStepId={failedStackStepId}
+                          visible={
+                            isCreatingStack ||
+                            stackCreatePhase === 'failed' ||
+                            stackCreatePhase === 'success'
+                          }
+                        />
 
                         {environmentMode === 'new' ? (
                           <div className="space-y-2">
@@ -873,6 +917,87 @@ function ErrorBanner({
   );
 }
 
+function StackCreationProgress({
+  phase,
+  failedStepId,
+  visible,
+}: {
+  phase: 'idle' | 'running' | 'failed' | 'success';
+  failedStepId: StackCreationStepId | null;
+  visible: boolean;
+}) {
+  if (!visible) {
+    return null;
+  }
+
+  const failedStepIndex = failedStepId
+    ? STACK_CREATION_STEPS.findIndex((step) => step.id === failedStepId)
+    : -1;
+
+  return (
+    <div className="rounded-md border border-dust-grey-800 bg-dust-grey-900/50 px-3 py-3">
+      <p className="text-[10px] font-medium uppercase tracking-wide text-dust-grey-500 mb-2">
+        Stack creation progress
+      </p>
+      <ul className="space-y-1.5">
+        {STACK_CREATION_STEPS.map((step, index) => {
+          let status: 'pending' | 'in_progress' | 'complete' | 'failed' =
+            'pending';
+
+          if (phase === 'running') {
+            status = index === 0 ? 'in_progress' : 'pending';
+          } else if (phase === 'success') {
+            status = 'complete';
+          } else if (phase === 'failed' && failedStepIndex >= 0) {
+            if (index < failedStepIndex) {
+              status = 'complete';
+            } else if (index === failedStepIndex) {
+              status = 'failed';
+            }
+          } else if (phase === 'failed') {
+            status = 'failed';
+          }
+
+          return (
+            <li
+              key={step.id}
+              className="flex items-center gap-2 text-xs text-dust-grey-400"
+            >
+              {status === 'complete' ? (
+                <CheckCircle2 size={13} className="shrink-0 text-pine-teal-400" />
+              ) : status === 'in_progress' ? (
+                <LoaderCircle size={13} className="shrink-0 animate-spin text-pine-teal-500" />
+              ) : status === 'failed' ? (
+                <AlertCircle size={13} className="shrink-0 text-rose-300" />
+              ) : (
+                <Circle size={13} className="shrink-0 text-dust-grey-700" />
+              )}
+              <span
+                className={cn(
+                  'truncate',
+                  status === 'complete' && 'text-dust-grey-200',
+                  status === 'failed' && 'text-rose-300',
+                )}
+              >
+                {step.label}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-2 text-[11px] text-dust-grey-500">
+        {phase === 'running'
+          ? 'Railway provisioning is in progress. Detailed per-request logs are available on the server.'
+          : phase === 'failed'
+            ? failedStepId
+              ? 'Creation stopped at the highlighted step.'
+              : 'Creation failed before a specific step could be identified.'
+            : 'Stack creation completed successfully.'}
+      </p>
+    </div>
+  );
+}
+
 function NotFoundState() {
   return (
     <Card className="border-dust-grey-800 bg-dust-grey-900/40 py-0 shadow-none">
@@ -899,4 +1024,26 @@ function getErrorMessage(error: unknown) {
   }
 
   return 'Unexpected error. Please try again.';
+}
+
+function extractStackStepId(message: string): StackCreationStepId | null {
+  const matched = message.match(/\[stack-step:([a-z_]+)\]/);
+  const candidate = matched?.[1];
+  if (!candidate) {
+    return null;
+  }
+
+  if (isStackCreationStepId(candidate)) {
+    return candidate;
+  }
+
+  return null;
+}
+
+function stripStackStepPrefix(message: string) {
+  return message.replace(/\[stack-step:[a-z_]+\]\s*/g, '');
+}
+
+function isStackCreationStepId(value: string): value is StackCreationStepId {
+  return STACK_CREATION_STEP_IDS.some((stepId) => stepId === value);
 }

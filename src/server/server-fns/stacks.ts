@@ -26,6 +26,17 @@ import type { stacksUpdateRailwayServiceInstanceMutation } from './__generated__
 
 const { graphql } = RelayRuntime;
 
+const STACK_STEP_IDS = [
+  'inspect_config',
+  'resolve_environment',
+  'create_stack_services',
+  'create_dev_server',
+  'apply_relationships',
+  'persist_stack',
+] as const;
+
+type StackStepId = (typeof STACK_STEP_IDS)[number];
+
 const getStacksForProjectSchema = z.object({
   projectId: z.number().int().positive(),
 });
@@ -168,6 +179,42 @@ export const getStackPreviewForProject = createServerFn({
 export const createStackForProject = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => createStackSchema.parse(data))
   .handler(async ({ data }) => {
+    const traceId = `stack-${randomNameSuffix()}`;
+    const log = (
+      level: 'info' | 'error',
+      message: string,
+      details?: Record<string, unknown>,
+    ) => {
+      const payload = details ? { traceId, ...details } : { traceId };
+      if (level === 'error') {
+        console.error(`[stack:create] ${message}`, payload);
+        return;
+      }
+      console.info(`[stack:create] ${message}`, payload);
+    };
+    const runStackStep = async <T>(
+      stepId: StackStepId,
+      label: string,
+      action: () => Promise<T>,
+    ) => {
+      log('info', 'step:start', { stepId, label });
+      try {
+        const result = await action();
+        log('info', 'step:success', { stepId, label });
+        return result;
+      } catch (error) {
+        const errorMessage = toErrorMessage(error);
+        log('error', 'step:failure', { stepId, label, error: errorMessage });
+        throw new Error(`[stack-step:${stepId}] ${label}: ${errorMessage}`);
+      }
+    };
+
+    log('info', 'request:received', {
+      projectId: data.projectId,
+      environmentMode: data.environmentMode,
+      hasEnvironmentId: Boolean(data.environmentId),
+      hasDevServiceName: Boolean(data.devServiceName),
+    });
     const project = await db.query.projectsTable.findFirst({
       where: eq(projectsTable.id, data.projectId),
     });
@@ -185,9 +232,13 @@ export const createStackForProject = createServerFn({ method: 'POST' })
     if (!project.githubRepo) {
       throw new Error('This project is missing a GitHub repository.');
     }
+    const railwayProjectId = project.railwayProjectID;
+    const githubRepo = project.githubRepo;
 
-    const stackConfig = await inspectGitHubRepoForAskewStack(
-      project.githubRepo,
+    const stackConfig = await runStackStep(
+      'inspect_config',
+      'Inspect askew.stack.toml',
+      async () => inspectGitHubRepoForAskewStack(githubRepo),
     );
     const devServiceOptions = getDevServiceOptions(stackConfig.services);
     if (!devServiceOptions.length) {
@@ -214,13 +265,24 @@ export const createStackForProject = createServerFn({ method: 'POST' })
         service.name !== selectedDevServiceName,
     );
 
-    const environment =
+    const environment = await runStackStep(
+      'resolve_environment',
       data.environmentMode === 'new'
-        ? await createRailwayEnvironment(project.railwayProjectID)
-        : await getRailwayEnvironmentDetails(
-            project.railwayProjectID,
-            data.environmentId!,
-          );
+        ? 'Create Railway environment'
+        : 'Load Railway environment details',
+      async () =>
+        data.environmentMode === 'new'
+          ? createRailwayEnvironment(railwayProjectId)
+          : getRailwayEnvironmentDetails(
+              railwayProjectId,
+              data.environmentId!,
+            ),
+    );
+    log('info', 'environment:resolved', {
+      environmentId: environment.id,
+      environmentName: environment.name,
+      existingServiceCount: environment.serviceInstances.length,
+    });
 
     const existingServiceIDsByName = new Map(
       environment.serviceInstances.map((instance) => [
@@ -231,61 +293,86 @@ export const createStackForProject = createServerFn({ method: 'POST' })
     const railwayServiceIDByLogicalName = new Map<string, string>();
     const railwayServiceNameByLogicalName = new Map<string, string>();
 
-    for (const service of nonDevServices) {
-      const existingServiceId = existingServiceIDsByName.get(service.name);
+    await runStackStep(
+      'create_stack_services',
+      `Create or reuse ${nonDevServices.length} stack service(s)`,
+      async () => {
+        for (const service of nonDevServices) {
+          const existingServiceId = existingServiceIDsByName.get(service.name);
 
-      if (existingServiceId) {
-        railwayServiceIDByLogicalName.set(service.name, existingServiceId);
-        railwayServiceNameByLogicalName.set(service.name, service.name);
-        continue;
-      }
+          if (existingServiceId) {
+            log('info', 'service:reuse', {
+              serviceName: service.name,
+              railwayServiceId: existingServiceId,
+            });
+            railwayServiceIDByLogicalName.set(service.name, existingServiceId);
+            railwayServiceNameByLogicalName.set(service.name, service.name);
+            continue;
+          }
 
-      const createdService = await createRailwayService({
-        railwayProjectId: project.railwayProjectID,
-        railwayEnvironmentId: environment.id,
-        githubRepo: project.githubRepo,
-        configBranch: stackConfig.configBranch,
-        service,
-      });
+          log('info', 'service:create:start', {
+            serviceName: service.name,
+            kind: service.kind,
+          });
+          const createdService = await createRailwayService({
+            railwayProjectId,
+            railwayEnvironmentId: environment.id,
+            githubRepo,
+            configBranch: stackConfig.configBranch,
+            service,
+          });
 
-      await deployRailwayService({
-        railwayEnvironmentId: environment.id,
-        railwayServiceId: createdService.id,
-      });
+          await deployRailwayService({
+            railwayEnvironmentId: environment.id,
+            railwayServiceId: createdService.id,
+          });
 
-      railwayServiceIDByLogicalName.set(service.name, createdService.id);
-      railwayServiceNameByLogicalName.set(service.name, createdService.name);
-    }
-
-    const devServerService = await createRailwayDevServer({
-      railwayProjectId: project.railwayProjectID,
-      railwayEnvironmentId: environment.id,
-      githubRepo: project.githubRepo,
-      configBranch: stackConfig.configBranch,
-      devServiceName: selectedDevServiceName,
-      devServiceLanguage: selectedDevService.language,
-      devServerImage: selectedDevService.image,
-      devServerDockerfile: selectedDevService.dockerfile,
-      devInstallCommand: selectedDevService.devInstallCommand,
-      devStartDevCommand: selectedDevService.devStartDevCommand,
-    });
-
-    await upsertRailwayServiceVariables({
-      railwayProjectId: project.railwayProjectID,
-      railwayEnvironmentId: environment.id,
-      railwayServiceId: devServerService.id,
-      variables: {
-        ASKEW_DEV_AGENT: 'opencode',
-        OPENCODE_HOST: '0.0.0.0',
-        OPENCODE_PUBLIC_URL:
-          '${{' + `${devServerService.name}.RAILWAY_PUBLIC_DOMAIN` + '}}',
+          log('info', 'service:create:success', {
+            serviceName: service.name,
+            railwayServiceId: createdService.id,
+          });
+          railwayServiceIDByLogicalName.set(service.name, createdService.id);
+          railwayServiceNameByLogicalName.set(service.name, createdService.name);
+        }
       },
-    });
+    );
 
-    await deployRailwayService({
-      railwayEnvironmentId: environment.id,
-      railwayServiceId: devServerService.id,
-    });
+    const devServerService = await runStackStep(
+      'create_dev_server',
+      `Create dev server for "${selectedDevServiceName}"`,
+      async () => {
+        const createdService = await createRailwayDevServer({
+          railwayProjectId,
+          railwayEnvironmentId: environment.id,
+          githubRepo,
+          configBranch: stackConfig.configBranch,
+          devServiceName: selectedDevServiceName,
+          devServiceLanguage: selectedDevService.language,
+          devServerImage: selectedDevService.image,
+          devServerDockerfile: selectedDevService.dockerfile,
+          devInstallCommand: selectedDevService.devInstallCommand,
+          devStartDevCommand: selectedDevService.devStartDevCommand,
+        });
+
+        await upsertRailwayServiceVariables({
+          railwayProjectId,
+          railwayEnvironmentId: environment.id,
+          railwayServiceId: createdService.id,
+          variables: {
+            ASKEW_DEV_AGENT: 'opencode',
+            OPENCODE_HOST: '0.0.0.0',
+            OPENCODE_PUBLIC_URL:
+              '${{' + `${createdService.name}.RAILWAY_PUBLIC_DOMAIN` + '}}',
+          },
+        });
+
+        await deployRailwayService({
+          railwayEnvironmentId: environment.id,
+          railwayServiceId: createdService.id,
+        });
+        return createdService;
+      },
+    );
 
     railwayServiceIDByLogicalName.set(
       selectedDevServiceName,
@@ -296,28 +383,46 @@ export const createStackForProject = createServerFn({ method: 'POST' })
       devServerService.name,
     );
 
-    await applyServiceRelationships({
-      railwayProjectId: project.railwayProjectID,
+    await runStackStep(
+      'apply_relationships',
+      `Apply ${stackConfig.relationships.length} relationship(s)`,
+      async () =>
+        applyServiceRelationships({
+          railwayProjectId,
+          railwayEnvironmentId: environment.id,
+          relationships: stackConfig.relationships,
+          railwayServiceIDByLogicalName,
+          railwayServiceNameByLogicalName,
+        }),
+    );
+
+    const stack = await runStackStep(
+      'persist_stack',
+      'Persist stack record',
+      async () => {
+        const [createdStack] = await db
+          .insert(stacks)
+          .values({
+            name: stackName,
+            devService: selectedDevServiceName,
+            agent: 'opencode',
+            projectId: project.id,
+            railwayEnvironmentID: environment.id,
+            railwayEnvironmentName: environment.name,
+            railwayDevServiceID: devServerService.id,
+            environmentMode: data.environmentMode,
+          })
+          .returning();
+        return createdStack;
+      },
+    );
+
+    log('info', 'request:success', {
+      stackId: stack.id,
+      stackName: stack.name,
       railwayEnvironmentId: environment.id,
-      relationships: stackConfig.relationships,
-      railwayServiceIDByLogicalName,
-      railwayServiceNameByLogicalName,
+      railwayDevServiceId: devServerService.id,
     });
-
-    const [stack] = await db
-      .insert(stacks)
-      .values({
-        name: stackName,
-        devService: selectedDevServiceName,
-        agent: 'opencode',
-        projectId: project.id,
-        railwayEnvironmentID: environment.id,
-        railwayEnvironmentName: environment.name,
-        railwayDevServiceID: devServerService.id,
-        environmentMode: data.environmentMode,
-      })
-      .returning();
-
     return stack;
   });
 
@@ -674,6 +779,14 @@ async function upsertRailwayServiceVariables(input: {
 
 function randomNameSuffix() {
   return Math.random().toString(36).slice(2, 8);
+}
+
+function toErrorMessage(error: unknown) {
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+
+  return 'Unexpected error. Please try again.';
 }
 
 function normalizeGithubRepoSource(repo: string) {

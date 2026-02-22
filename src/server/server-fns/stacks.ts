@@ -45,7 +45,7 @@ const createStackSchema = z
   .superRefine((data, ctx) => {
     if (data.environmentMode === 'existing' && !data.environmentId) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Select an existing environment.',
         path: ['environmentId'],
       });
@@ -110,7 +110,7 @@ export const getStackPreviewForProject = createServerFn({
       const devServiceOptions = getDevServiceOptions(stackConfig.services);
       if (!devServiceOptions.length) {
         throw new Error(
-          'askew.stack.toml must define at least one service with dev.start_dev_command.',
+          'askew.stack.toml must define at least one dev-capable container service (dev.path, dev.install_command, dev.start_dev_command, or language).',
         );
       }
       const selectedDevServiceName = chooseDevServiceName(
@@ -192,7 +192,7 @@ export const createStackForProject = createServerFn({ method: 'POST' })
     const devServiceOptions = getDevServiceOptions(stackConfig.services);
     if (!devServiceOptions.length) {
       throw new Error(
-        'askew.stack.toml must define at least one service with dev.start_dev_command.',
+        'askew.stack.toml must define at least one dev-capable container service (dev.path, dev.install_command, dev.start_dev_command, or language).',
       );
     }
     const selectedDevServiceName = chooseDevServiceName(
@@ -205,11 +205,6 @@ export const createStackForProject = createServerFn({ method: 'POST' })
     if (!selectedDevService) {
       throw new Error(
         `Dev service "${selectedDevServiceName}" was not found in askew.stack.toml.`,
-      );
-    }
-    if (!selectedDevService.image && !selectedDevService.dockerfile) {
-      throw new Error(
-        `Dev service "${selectedDevServiceName}" is missing image or dockerfile in askew.stack.toml.`,
       );
     }
     const stackName = data.name?.trim() || stackConfig.stackName;
@@ -268,8 +263,23 @@ export const createStackForProject = createServerFn({ method: 'POST' })
       githubRepo: project.githubRepo,
       configBranch: stackConfig.configBranch,
       devServiceName: selectedDevServiceName,
+      devServiceLanguage: selectedDevService.language,
       devServerImage: selectedDevService.image,
       devServerDockerfile: selectedDevService.dockerfile,
+      devInstallCommand: selectedDevService.devInstallCommand,
+      devStartDevCommand: selectedDevService.devStartDevCommand,
+    });
+
+    await upsertRailwayServiceVariables({
+      railwayProjectId: project.railwayProjectID,
+      railwayEnvironmentId: environment.id,
+      railwayServiceId: devServerService.id,
+      variables: {
+        ASKEW_DEV_AGENT: 'opencode',
+        OPENCODE_HOST: '0.0.0.0',
+        OPENCODE_PUBLIC_URL:
+          '${{' + `${devServerService.name}.RAILWAY_PUBLIC_DOMAIN` + '}}',
+      },
     });
 
     await deployRailwayService({
@@ -298,6 +308,8 @@ export const createStackForProject = createServerFn({ method: 'POST' })
       .insert(stacks)
       .values({
         name: stackName,
+        devService: selectedDevServiceName,
+        agent: 'opencode',
         projectId: project.id,
         railwayEnvironmentID: environment.id,
         railwayEnvironmentName: environment.name,
@@ -407,11 +419,13 @@ async function createRailwayService(input: {
   githubRepo: string;
   configBranch: string;
   service: AskewStackService;
+  allowRepoSourceWithoutImage?: boolean;
 }) {
   if (
     input.service.kind === 'container' &&
     !input.service.image &&
-    !input.service.dockerfile
+    !input.service.dockerfile &&
+    !input.allowRepoSourceWithoutImage
   ) {
     throw new Error(
       `Service "${input.service.name}" is missing image or dockerfile in askew.stack.toml.`,
@@ -429,7 +443,7 @@ async function createRailwayService(input: {
       createInput.source = {
         image: input.service.image,
       };
-    } else if (input.service.dockerfile) {
+    } else {
       createInput.source = {
         repo: normalizeGithubRepoSource(input.githubRepo),
       };
@@ -439,6 +453,7 @@ async function createRailwayService(input: {
 
   if (input.service.kind === 'managed') {
     createInput.templateId = input.service.templateId;
+    createInput.templateServiceId = input.service.templateServiceId;
   }
 
   const data =
@@ -475,34 +490,59 @@ async function createRailwayDevServer(input: {
   githubRepo: string;
   configBranch: string;
   devServiceName: string;
+  devServiceLanguage?: string;
   devServerImage?: string;
   devServerDockerfile?: string;
+  devInstallCommand?: string;
+  devStartDevCommand?: string;
 }) {
-  if (!input.devServerImage && !input.devServerDockerfile) {
-    throw new Error(
-      'askew.stack.toml is missing image or dockerfile for the dev service in [[services]].',
-    );
-  }
-
-  return createRailwayService({
+  const createdService = await createRailwayService({
     railwayProjectId: input.railwayProjectId,
     railwayEnvironmentId: input.railwayEnvironmentId,
     githubRepo: input.githubRepo,
     configBranch: input.configBranch,
+    allowRepoSourceWithoutImage: true,
     service: {
       kind: 'container',
       name: `${input.devServiceName}-${randomNameSuffix()}`,
+      language: input.devServiceLanguage,
       image: input.devServerImage,
       dockerfile: input.devServerDockerfile,
     },
   });
+
+  const buildCommand = composeDevBuildCommand(
+    input.devServiceLanguage,
+    input.devInstallCommand,
+  );
+  const startCommand = composeDevStartCommand(
+    input.devServiceLanguage,
+    input.devStartDevCommand,
+  );
+
+  if (buildCommand || startCommand) {
+    await updateRailwayServiceInstance({
+      railwayEnvironmentId: input.railwayEnvironmentId,
+      railwayServiceId: createdService.id,
+      buildCommand,
+      startCommand,
+    });
+  }
+
+  return createdService;
 }
 
 async function updateRailwayServiceInstance(input: {
   railwayEnvironmentId: string;
   railwayServiceId: string;
-  dockerfilePath: string;
+  dockerfilePath?: string;
+  buildCommand?: string;
+  startCommand?: string;
 }) {
+  if (!input.dockerfilePath && !input.buildCommand && !input.startCommand) {
+    return;
+  }
+
   await makeRailwayGraphQLRequest<stacksUpdateRailwayServiceInstanceMutation>(
     graphql`
       mutation stacksUpdateRailwayServiceInstanceMutation(
@@ -522,6 +562,8 @@ async function updateRailwayServiceInstance(input: {
       serviceId: input.railwayServiceId,
       input: {
         dockerfilePath: input.dockerfilePath,
+        buildCommand: input.buildCommand,
+        startCommand: input.startCommand,
       },
     },
   );
@@ -647,17 +689,24 @@ function normalizeGithubRepoSource(repo: string) {
 }
 
 function getDevServiceOptions(services: AskewStackService[]) {
-  return services
-    .filter((service) => Boolean(service.devStartDevCommand))
-    .map((service) => ({
+  return services.filter(isDevServiceCandidate).map((service) => {
+    const normalizedAgent = normalizeDevAgent(service.devAgent);
+    if (normalizedAgent !== 'opencode') {
+      throw new Error(
+        `Dev service "${service.name}" uses unsupported dev.agent "${service.devAgent}". Only "opencode" is supported.`,
+      );
+    }
+
+    return {
       name: service.name,
       startDevCommand: service.devStartDevCommand!,
       installCommand: service.devInstallCommand,
-      agent: service.devAgent,
+      agent: 'opencode',
       image: service.image,
       dockerfile: service.dockerfile,
       language: service.language,
-    }));
+    };
+  });
 }
 
 function chooseDevServiceName(
@@ -676,4 +725,50 @@ function chooseDevServiceName(
   }
 
   return options[0].name;
+}
+
+function composeDevBuildCommand(
+  _language: string | undefined,
+  devInstallCommand: string | undefined,
+) {
+  const openCodeBootstrap =
+    'curl -fsSL https://raw.githubusercontent.com/opencode-ai/opencode/refs/heads/main/install | bash';
+
+  if (devInstallCommand?.trim()) {
+    return `${openCodeBootstrap} && ${devInstallCommand}`;
+  }
+
+  return openCodeBootstrap;
+}
+
+function composeDevStartCommand(
+  _language: string | undefined,
+  devStartDevCommand: string | undefined,
+) {
+  if (devStartDevCommand?.trim()) {
+    return devStartDevCommand;
+  }
+
+  return 'opencode serve --hostname 0.0.0.0 --port $PORT';
+}
+
+function isDevServiceCandidate(service: AskewStackService) {
+  if (service.kind !== 'container') {
+    return false;
+  }
+
+  return Boolean(
+    service.devPath ||
+    service.devInstallCommand ||
+    service.devStartDevCommand ||
+    service.language,
+  );
+}
+
+function normalizeDevAgent(agent: string | undefined) {
+  if (!agent?.trim()) {
+    return 'opencode';
+  }
+
+  return agent.trim().toLowerCase();
 }

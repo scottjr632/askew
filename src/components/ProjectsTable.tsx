@@ -83,9 +83,6 @@ function ProjectsTableSkeleton() {
                 <TableCell className="hidden sm:table-cell px-4 py-3.5 w-40">
                   <Skeleton className="h-3 rounded bg-dust-grey-800/80 w-full" />
                 </TableCell>
-                <TableCell className="hidden lg:table-cell px-4 py-3.5 w-36">
-                  <Skeleton className="h-3 rounded bg-dust-grey-800/80 w-full" />
-                </TableCell>
                 <TableCell className="px-4 py-3.5 w-12">
                   <Skeleton className="h-4 w-4 rounded-sm bg-dust-grey-800/80 ml-auto" />
                 </TableCell>
@@ -107,12 +104,6 @@ function ProjectsTableHeader() {
         </TableHead>
         <TableHead className="hidden md:table-cell h-9 w-72 px-4 text-xs font-medium text-dust-grey-600 uppercase tracking-wider">
           github repo
-        </TableHead>
-        <TableHead className="hidden sm:table-cell h-9 w-40 px-4 text-xs font-medium text-dust-grey-600 uppercase tracking-wider">
-          askew stack
-        </TableHead>
-        <TableHead className="hidden lg:table-cell h-9 w-36 px-4 text-xs font-medium text-dust-grey-600 uppercase tracking-wider">
-          dev service
         </TableHead>
         <TableHead className="h-9 w-12 px-4" />
       </TableRow>
@@ -153,18 +144,6 @@ function ProjectRow({ project }: { project: Project }) {
       <TableCell className="hidden md:table-cell px-4 py-3.5 w-72">
         <span className="text-xs text-dust-grey-500 font-mono truncate block">
           {project.githubRepo ?? '—'}
-        </span>
-      </TableCell>
-
-      <TableCell className="hidden sm:table-cell px-4 py-3.5 w-40">
-        <span className="text-xs text-dust-grey-500 truncate block">
-          {project.askewStack ?? '—'}
-        </span>
-      </TableCell>
-
-      <TableCell className="hidden lg:table-cell px-4 py-3.5 w-36">
-        <span className="text-xs text-dust-grey-500 font-mono truncate block">
-          {project.devService ?? '—'}
         </span>
       </TableCell>
 

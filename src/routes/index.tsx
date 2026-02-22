@@ -15,8 +15,9 @@ export const Route = createFileRoute('/')({
 });
 
 function StacksPage() {
-  const { projects } = Route.useLoaderData();
   const router = useRouter();
+
+  const { projects } = Route.useLoaderData();
   const [isCreatePanelOpen, setIsCreatePanelOpen] = useState(false);
 
   async function onProjectCreated() {

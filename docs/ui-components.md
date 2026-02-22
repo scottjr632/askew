@@ -136,9 +136,7 @@ Tables are always wrapped: `Card (panel style) > CardContent (p-0) > Table`.
 Optional columns use responsive hiding:
 
 ```tsx
-className = 'hidden sm:table-cell px-4 py-3.5 w-40'; // stack column
 className = 'hidden md:table-cell px-4 py-3.5 w-72'; // repo column
-className = 'hidden lg:table-cell px-4 py-3.5 w-36'; // dev service column
 ```
 
 Monospace secondary text in cells:
@@ -153,7 +151,7 @@ className = 'text-xs text-dust-grey-500 font-mono truncate block';
 
 ### `DetectedField` (`src/components/CreateProjectPanel.tsx`)
 
-A file-local component for displaying auto-detected read-only metadata fields (stack, dev service, agent). Use this pattern — not a raw `<Input readOnly>` — for any field the user cannot edit.
+A file-local component for displaying auto-detected read-only stack metadata (for example stack, dev service, and agent) during repo inspection. Use this pattern — not a raw `<Input readOnly>` — for any field the user cannot edit.
 
 ```tsx
 function DetectedField({ label, value }: { label: string; value: string }) {

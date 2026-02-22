@@ -46,7 +46,7 @@ export async function makeRailwayGraphQLRequest<TQuery extends OperationType>(
   );
 }
 
-export async function makeRailwayRawGraphQLRequest<
+async function makeRailwayRawGraphQLRequest<
   TData,
   TVariables extends GraphQLVariables,
 >(query: string, variables: TVariables): Promise<TData> {

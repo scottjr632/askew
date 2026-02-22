@@ -8,6 +8,7 @@ import { makeRailwayGraphQLRequest } from '../railway/railwayGraphql';
 import type { projectsCreateRailwayProjectMutation } from './__generated__/projectsCreateRailwayProjectMutation.graphql';
 import type { projectsRailwayWorkspaceQuery } from './__generated__/projectsRailwayWorkspaceQuery.graphql';
 
+// relay uses cjs so we need to import like this
 const { graphql } = RelayRuntime;
 
 const githubRepoSchema = z.string().trim().min(1).max(255);
@@ -71,9 +72,6 @@ export const createProject = createServerFn({ method: 'POST' })
       .values({
         name: data.name.trim(),
         githubRepo: inspection.normalizedRepo,
-        askewStack: inspection.stackName,
-        devService: inspection.devService,
-        agent: inspection.agent,
       })
       .returning();
 
@@ -391,10 +389,16 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
     });
 
     if (matchingService) {
-      agent =
+      const parsedAgent =
         matchingService['dev.agent'] ??
         matchingService.dev_agent ??
         matchingService.agent;
+      if (parsedAgent && parsedAgent.trim().toLowerCase() !== 'opencode') {
+        throw new Error(
+          `Service "${devService}" has unsupported dev.agent "${parsedAgent}". Only "opencode" is supported.`,
+        );
+      }
+      agent = parsedAgent ? 'opencode' : undefined;
     }
   }
 

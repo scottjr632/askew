@@ -87,7 +87,7 @@ function ProjectDetailPage() {
   const [createRailwayError, setCreateRailwayError] = useState<string | null>(
     null,
   );
-  const [stackName, setStackName] = useState(project?.askewStack ?? '');
+  const [stackName, setStackName] = useState(stackPreviewData?.stackName ?? '');
   const [environmentMode, setEnvironmentMode] = useState<'new' | 'existing'>(
     'new',
   );
@@ -234,11 +234,6 @@ function ProjectDetailPage() {
                       {project.githubRepo}
                     </span>
                   ) : null}
-                  {project.askewStack ? (
-                    <span className="text-xs text-dust-grey-600">
-                      {project.askewStack}
-                    </span>
-                  ) : null}
                 </div>
               </div>
               <div className="flex items-center gap-2 pt-4">
@@ -272,36 +267,21 @@ function ProjectDetailPage() {
             {/* --- Project details --- */}
             <Card className="border-dust-grey-800 bg-dust-grey-900/40 py-0 shadow-none">
               <CardContent className="p-0 divide-y divide-dust-grey-800">
-                <div className="grid sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-dust-grey-800">
-                  <FieldGroup label="Configuration">
-                    <FieldRow label="Dev service">
-                      <span className="font-mono text-sm text-dust-grey-200">
-                        {project.devService ?? '—'}
+                <FieldGroup label="Infrastructure">
+                  {project.railwayProjectID ? (
+                    <FieldRow label="Railway project">
+                      <span className="font-mono text-sm text-dust-grey-200 truncate block max-w-48">
+                        {project.railwayProjectID}
                       </span>
                     </FieldRow>
-                    <FieldRow label="Agent">
-                      <span className="text-sm text-dust-grey-200">
-                        {project.agent ?? '—'}
+                  ) : (
+                    <FieldRow label="Railway project">
+                      <span className="text-sm text-dust-grey-600">
+                        Not linked
                       </span>
                     </FieldRow>
-                  </FieldGroup>
-
-                  <FieldGroup label="Infrastructure">
-                    {project.railwayProjectID ? (
-                      <FieldRow label="Railway project">
-                        <span className="font-mono text-sm text-dust-grey-200 truncate block max-w-48">
-                          {project.railwayProjectID}
-                        </span>
-                      </FieldRow>
-                    ) : (
-                      <FieldRow label="Railway project">
-                        <span className="text-sm text-dust-grey-600">
-                          Not linked
-                        </span>
-                      </FieldRow>
-                    )}
-                  </FieldGroup>
-                </div>
+                  )}
+                </FieldGroup>
 
                 {!project.railwayProjectID ? (
                   <div className="px-5 py-4">
@@ -398,7 +378,9 @@ function ProjectDetailPage() {
                             onChange={(event) =>
                               setStackName(event.target.value)
                             }
-                            placeholder={project.askewStack ?? 'askew-stack'}
+                            placeholder={
+                              stackPreviewData?.stackName ?? 'askew-stack'
+                            }
                           />
                         </div>
 
@@ -438,8 +420,11 @@ function ProjectDetailPage() {
                             </div>
                           ) : (
                             <div className="rounded-md border border-dashed border-dust-grey-700 bg-dust-grey-900/60 px-3 py-2.5 text-xs text-dust-grey-500">
-                              No dev services found. Add{' '}
-                              <code>dev.start_dev_command</code> to a service in
+                              No dev services found. Add dev runtime metadata (
+                              <code>dev.path</code>,{' '}
+                              <code>dev.install_command</code>,{' '}
+                              <code>dev.start_dev_command</code>, or{' '}
+                              <code>language</code>) to a container service in
                               askew.stack.toml.
                             </div>
                           )}
@@ -658,6 +643,13 @@ function ProjectDetailPage() {
                                       'Unknown environment'}
                                   </span>
                                 </div>
+                                {stack.devService || stack.agent ? (
+                                  <p className="mt-1 text-[11px] text-dust-grey-500 font-mono truncate">
+                                    {stack.devService ? `dev: ${stack.devService}` : ''}
+                                    {stack.devService && stack.agent ? ' • ' : ''}
+                                    {stack.agent ? `agent: ${stack.agent}` : ''}
+                                  </p>
+                                ) : null}
                               </div>
                               {stack.railwayDevServiceID ? (
                                 <div className="text-right shrink-0">

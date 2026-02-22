@@ -21,8 +21,6 @@ language = "node"
 image = "ghcr.io/acme/dev-server:latest"
 dev.path = "."
 dev.install_command = "pnpm install"
-dev.start_dev_command = "pnpm dev"
-dev.agent = "claude"
 
 [[services]]
 name = "api"
@@ -52,8 +50,8 @@ Common keys:
 - `language` (optional): Runtime/language hint (for example `node`, `python`, `go`).
 - `dev.path` (optional): Working directory relative to repo root.
 - `dev.install_command` (optional): Command to install dependencies.
-- `dev.start_dev_command` (optional): Command to start the dev server.
-- `dev.agent` (optional): Preferred agent for this service.
+- `dev.start_dev_command` (optional): Command to start the dev server. If omitted, Askew bootstraps a default OpenCode start command.
+- `dev.agent` (optional, legacy): If set, it must be `opencode`.
 
 `kind = "container"`:
 
@@ -62,7 +60,8 @@ Common keys:
 
 Dev source rule:
 
-- The service used as the active dev service must define `image` or `dockerfile`.
+- For regular services, define `image` or `dockerfile`.
+- For the selected dev service, `image`/`dockerfile` is optional. If omitted, Askew uses repo-based build for that service.
 
 `kind = "managed"`:
 
@@ -73,9 +72,40 @@ Dev-run mode rule:
 - If a service is intended to run as the active dev service, all `dev.*` runtime keys are required:
   - `dev.path`
   - `dev.install_command`
-  - `dev.start_dev_command`
-  - `dev.agent` (recommended, and required by team convention when dev-run mode is enabled)
-- If multiple services define `dev.start_dev_command`, the stack creation UI lets you choose which one to use as the dev service.
+  - `dev.start_dev_command` (optional override; Askew auto-configures this when omitted)
+- If multiple services are dev-capable (have dev runtime metadata), the stack creation UI lets you choose which one to use as the dev service.
+- Askew applies `dev.install_command` as the Railway build command and `dev.start_dev_command` as the Railway start command for the selected dev service.
+- Only `dev.agent = "opencode"` is supported.
+- Askew bootstraps OpenCode automatically during build (`curl -fsSL https://raw.githubusercontent.com/opencode-ai/opencode/refs/heads/main/install | bash`).
+- Askew sets `OPENCODE_HOST=0.0.0.0` and `OPENCODE_PUBLIC_URL` on the dev service for remote/local connectivity.
+
+Node + OpenCode Dockerfile example:
+
+```dockerfile
+FROM node:22-bookworm-slim
+
+WORKDIR /workspace
+
+# Install OpenCode
+RUN curl -fsSL https://raw.githubusercontent.com/opencode-ai/opencode/refs/heads/main/install | bash
+
+# Optional: install repo deps during image build
+# COPY package.json pnpm-lock.yaml ./
+# RUN corepack enable && pnpm install --frozen-lockfile
+
+CMD ["bash", "-lc", "opencode --version && node -v"]
+```
+
+Repository template:
+
+- `/Users/scottrichardson/workspace/github.com/scottjr632/askew/docker/dev-server-node-opencode.Dockerfile`
+
+Connecting From Local
+
+1. Set your selected dev service start command to bind externally on Railway, for example:
+   - (optional override) `dev.start_dev_command = "opencode serve --hostname 0.0.0.0 --port $PORT"`
+2. Deploy the stack and select that dev service in the stack form.
+3. Read `OPENCODE_PUBLIC_URL` from the dev service variables and connect your local client/server to that URL.
 
 ## Relationships (Preferred: Inline)
 
@@ -134,9 +164,9 @@ Prefer inline relationships in new files.
 Before committing a TOML change, verify:
 
 1. `name` exists at top level.
-2. At least one service contains `dev.start_dev_command`.
-3. The selected dev service defines `dockerfile` or `image`.
-4. If dev-run mode is intended, `dev.path`, `dev.install_command`, and `dev.start_dev_command` are present (and `dev.agent` by team convention).
+2. At least one container service has dev runtime metadata (`dev.path`, `dev.install_command`, `dev.start_dev_command`, or `language`).
+3. The selected dev service may optionally define `dev.start_dev_command` (Askew auto-configures a default when omitted).
+4. If dev-run mode is intended, `dev.path` and `dev.install_command` are present.
 5. Every container service has `image` or `dockerfile`.
 6. Every managed service has `template_id`.
 7. Every inline relationship target var is non-empty.
@@ -151,11 +181,9 @@ name = "acme-platform"
 name = "dev"
 kind = "container"
 language = "node"
-dockerfile = "Dockerfile.dev"
+dockerfile = "docker/dev-server-node-opencode.Dockerfile"
 dev.path = "."
 dev.install_command = "pnpm install"
-dev.start_dev_command = "pnpm dev"
-dev.agent = "claude"
 
 [[services]]
 name = "web"

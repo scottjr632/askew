@@ -8,6 +8,7 @@ export interface AskewStackService {
   image?: string;
   dockerfile?: string;
   templateId?: string;
+  templateServiceId?: string;
   language?: string;
   devPath?: string;
   devInstallCommand?: string;
@@ -449,12 +450,15 @@ function mapServiceDefinition(
         `Service "${serviceName}" is kind="managed" but missing template_id.`,
       );
     }
+    const templateServiceId =
+      service.template_service_id ?? service.templateServiceId ?? templateId;
 
     return {
       service: {
         kind,
         name: serviceName,
         templateId,
+        templateServiceId,
       },
       relationships: parseInlineServiceRelationships(serviceName, service),
     };
@@ -477,7 +481,10 @@ function mapServiceDefinition(
         service['dev.start_dev_command'] ??
         service.dev_start_dev_command ??
         service.start_dev_command,
-      devAgent: service['dev.agent'] ?? service.dev_agent ?? service.agent,
+      devAgent: normalizeDevAgent(
+        serviceName,
+        service['dev.agent'] ?? service.dev_agent ?? service.agent,
+      ),
     },
     relationships: parseInlineServiceRelationships(serviceName, service),
   };
@@ -491,6 +498,21 @@ function hasDevRuntimeMetadata(service: AskewStackService) {
     service.devAgent ||
     service.language,
   );
+}
+
+function normalizeDevAgent(serviceName: string, agent: string | undefined) {
+  if (!agent) {
+    return undefined;
+  }
+
+  const normalized = agent.trim().toLowerCase();
+  if (normalized !== 'opencode') {
+    throw new Error(
+      `Service "${serviceName}" has unsupported dev.agent "${agent}". Only "opencode" is supported.`,
+    );
+  }
+
+  return 'opencode';
 }
 
 function parseInlineServiceRelationships(

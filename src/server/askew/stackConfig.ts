@@ -337,14 +337,10 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
     devService = devRuntimeServices[0].name;
   }
 
-  if (devRuntimeServices.length > 1) {
-    throw new Error(
-      'askew.stack.toml has multiple services with dev.* runtime metadata. Keep dev runtime metadata on a single service.',
-    );
-  }
-
   if (!agent && devService) {
-    const matchingService = services.find((service) => service.name === devService);
+    const matchingService = services.find(
+      (service) => service.name === devService,
+    );
     if (matchingService?.devAgent) {
       agent = matchingService.devAgent;
     }
@@ -470,7 +466,8 @@ function mapServiceDefinition(
       name: serviceName,
       image: service.image,
       dockerfile: service.dockerfile ?? service.dockerfile_path,
-      language: service.language ?? service['dev.language'] ?? service.dev_language,
+      language:
+        service.language ?? service['dev.language'] ?? service.dev_language,
       devPath: service['dev.path'] ?? service.dev_path ?? service.path,
       devInstallCommand:
         service['dev.install_command'] ??
@@ -489,10 +486,10 @@ function mapServiceDefinition(
 function hasDevRuntimeMetadata(service: AskewStackService) {
   return Boolean(
     service.devPath ||
-      service.devInstallCommand ||
-      service.devStartDevCommand ||
-      service.devAgent ||
-      service.language,
+    service.devInstallCommand ||
+    service.devStartDevCommand ||
+    service.devAgent ||
+    service.language,
   );
 }
 

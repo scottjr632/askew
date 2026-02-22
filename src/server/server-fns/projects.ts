@@ -363,27 +363,21 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
   const devRuntimeServices = services.filter((service) =>
     Boolean(
       service['dev.path'] ||
-        service.dev_path ||
-        service['dev.install_command'] ||
-        service.dev_install_command ||
-        service['dev.start_dev_command'] ||
-        service.dev_start_dev_command ||
-        service['dev.agent'] ||
-        service.dev_agent ||
-        service.language ||
-        service['dev.language'] ||
-        service.dev_language,
+      service.dev_path ||
+      service['dev.install_command'] ||
+      service.dev_install_command ||
+      service['dev.start_dev_command'] ||
+      service.dev_start_dev_command ||
+      service['dev.agent'] ||
+      service.dev_agent ||
+      service.language ||
+      service['dev.language'] ||
+      service.dev_language,
     ),
   );
 
   if (!devService && devRuntimeServices.length) {
     devService = resolveServiceName(devRuntimeServices[0], 0, 'container');
-  }
-
-  if (devRuntimeServices.length > 1) {
-    throw new Error(
-      'askew.stack.toml has multiple services with dev.* runtime metadata. Keep dev runtime metadata on a single service.',
-    );
   }
 
   if (!agent && devService) {

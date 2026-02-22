@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -94,25 +94,60 @@ function ProjectDetailPage() {
   const [selectedEnvironmentId, setSelectedEnvironmentId] = useState<
     string | undefined
   >(railwayEnvironments[0]?.id);
+  const [selectedDevServiceName, setSelectedDevServiceName] = useState<
+    string | undefined
+  >(
+    stackPreviewData?.selectedDevServiceName ??
+      stackPreviewData?.devServiceOptions[0]?.name,
+  );
   const [isCreatingStack, setIsCreatingStack] = useState(false);
   const [createStackError, setCreateStackError] = useState<string | null>(null);
   const [isCreateFormOpen, setIsCreateFormOpen] = useState(false);
-
-  useEffect(() => {
-    if (!railwayEnvironments.length) {
-      setSelectedEnvironmentId(undefined);
-      return;
-    }
-
-    if (
-      !selectedEnvironmentId ||
-      !railwayEnvironments.some(
-        (environment) => environment.id === selectedEnvironmentId,
-      )
-    ) {
-      setSelectedEnvironmentId(railwayEnvironments[0].id);
-    }
-  }, [railwayEnvironments, selectedEnvironmentId]);
+  const effectiveSelectedEnvironmentId =
+    selectedEnvironmentId &&
+    railwayEnvironments.some(
+      (environment) => environment.id === selectedEnvironmentId,
+    )
+      ? selectedEnvironmentId
+      : railwayEnvironments[0]?.id;
+  const effectiveSelectedDevServiceName =
+    selectedDevServiceName &&
+    stackPreviewData?.devServiceOptions.some(
+      (service) => service.name === selectedDevServiceName,
+    )
+      ? selectedDevServiceName
+      : stackPreviewData?.selectedDevServiceName &&
+          stackPreviewData.devServiceOptions.some(
+            (service) =>
+              service.name === stackPreviewData.selectedDevServiceName,
+          )
+        ? stackPreviewData.selectedDevServiceName
+        : stackPreviewData?.devServiceOptions[0]?.name;
+  const selectedDevServiceOption =
+    stackPreviewData && effectiveSelectedDevServiceName
+      ? stackPreviewData.devServiceOptions.find(
+          (service) => service.name === effectiveSelectedDevServiceName,
+        )
+      : undefined;
+  const stackServicesToDeploy = stackPreviewData
+    ? [
+        ...stackPreviewData.services.filter(
+          (service) => service.source === 'stack',
+        ),
+        ...(effectiveSelectedDevServiceName
+          ? [
+              {
+                name: `${effectiveSelectedDevServiceName}-<random>`,
+                kind: 'dev_server' as const,
+                image: selectedDevServiceOption?.image,
+                dockerfile: selectedDevServiceOption?.dockerfile,
+                templateId: undefined,
+                source: 'dev_server' as const,
+              },
+            ]
+          : []),
+      ]
+    : [];
 
   async function onCreateRailwayProject() {
     if (!project) {
@@ -153,7 +188,10 @@ function ProjectDetailPage() {
           name: stackName.trim() ? stackName : undefined,
           environmentMode,
           environmentId:
-            environmentMode === 'existing' ? selectedEnvironmentId : undefined,
+            environmentMode === 'existing'
+              ? effectiveSelectedEnvironmentId
+              : undefined,
+          devServiceName: effectiveSelectedDevServiceName,
         },
       });
       setIsCreateFormOpen(false);
@@ -366,6 +404,49 @@ function ProjectDetailPage() {
 
                         <div className="space-y-2">
                           <Label className="text-dust-grey-300 text-xs font-medium uppercase tracking-wide">
+                            Dev service
+                          </Label>
+                          {stackPreviewError ? (
+                            <div className="rounded-md border border-dashed border-dust-grey-700 bg-dust-grey-900/60 px-3 py-2.5 text-xs text-dust-grey-500">
+                              {stackPreviewError}
+                            </div>
+                          ) : stackPreviewData?.devServiceOptions.length ? (
+                            <div className="grid gap-2 sm:grid-cols-2">
+                              {stackPreviewData.devServiceOptions.map(
+                                (service) => {
+                                  const isSelected =
+                                    effectiveSelectedDevServiceName ===
+                                    service.name;
+                                  return (
+                                    <DevServiceCard
+                                      key={service.name}
+                                      name={service.name}
+                                      startDevCommand={service.startDevCommand}
+                                      installCommand={service.installCommand}
+                                      agent={service.agent}
+                                      image={service.image}
+                                      dockerfile={service.dockerfile}
+                                      language={service.language}
+                                      selected={isSelected}
+                                      onClick={() =>
+                                        setSelectedDevServiceName(service.name)
+                                      }
+                                    />
+                                  );
+                                },
+                              )}
+                            </div>
+                          ) : (
+                            <div className="rounded-md border border-dashed border-dust-grey-700 bg-dust-grey-900/60 px-3 py-2.5 text-xs text-dust-grey-500">
+                              No dev services found. Add{' '}
+                              <code>dev.start_dev_command</code> to a service in
+                              askew.stack.toml.
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label className="text-dust-grey-300 text-xs font-medium uppercase tracking-wide">
                             Environment
                           </Label>
                           <div className="flex items-center gap-1.5">
@@ -410,9 +491,9 @@ function ProjectDetailPage() {
                               <div className="rounded-md border border-dashed border-dust-grey-700 bg-dust-grey-900/60 px-3 py-2.5 text-xs text-dust-grey-500">
                                 {stackPreviewError}
                               </div>
-                            ) : stackPreviewData?.services.length ? (
+                            ) : stackServicesToDeploy.length ? (
                               <div className="rounded-md border border-dust-grey-800 bg-dust-grey-900/60 divide-y divide-dust-grey-800">
-                                {stackPreviewData.services.map((service) => (
+                                {stackServicesToDeploy.map((service) => (
                                   <div
                                     key={`${service.source}-${service.name}`}
                                     className="px-3 py-2"
@@ -447,7 +528,7 @@ function ProjectDetailPage() {
                                 <div className="px-3 py-2 text-[11px] text-dust-grey-600">
                                   Loaded from branch{' '}
                                   <span className="font-mono text-dust-grey-500">
-                                    {stackPreviewData.configBranch}
+                                    {stackPreviewData?.configBranch}
                                   </span>
                                   .
                                 </div>
@@ -495,7 +576,8 @@ function ProjectDetailPage() {
                                     type="button"
                                     size="sm"
                                     variant={
-                                      selectedEnvironmentId === environment.id
+                                      effectiveSelectedEnvironmentId ===
+                                      environment.id
                                         ? 'primary'
                                         : 'outline-dark'
                                     }
@@ -535,8 +617,9 @@ function ProjectDetailPage() {
                             variant="primary"
                             disabled={
                               isCreatingStack ||
+                              !effectiveSelectedDevServiceName ||
                               (environmentMode === 'existing' &&
-                                !selectedEnvironmentId)
+                                !effectiveSelectedEnvironmentId)
                             }
                           >
                             {isCreatingStack ? (
@@ -648,6 +731,133 @@ function FieldRow({
       <dt className="text-xs text-dust-grey-500 shrink-0">{label}</dt>
       <dd className="text-right min-w-0 break-all">{children}</dd>
     </div>
+  );
+}
+
+function DevServiceCard({
+  name,
+  startDevCommand,
+  installCommand,
+  agent,
+  image,
+  dockerfile,
+  language,
+  selected,
+  onClick,
+}: {
+  name: string;
+  startDevCommand: string;
+  installCommand?: string;
+  agent?: string;
+  image?: string;
+  dockerfile?: string;
+  language?: string;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        'group rounded-md border px-4 py-3 text-left transition-colors cursor-pointer',
+        selected
+          ? 'border-pine-teal-700 bg-pine-teal-950/40'
+          : 'border-dust-grey-700 bg-dust-grey-900 hover:border-dust-grey-600',
+      )}
+      onClick={onClick}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p
+          className={cn(
+            'text-sm font-medium truncate',
+            selected ? 'text-pine-teal-300' : 'text-dust-grey-200',
+          )}
+        >
+          {name}
+        </p>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {agent ? (
+            <span
+              className={cn(
+                'rounded-full px-1.5 py-0.5 text-[10px] font-medium',
+                selected
+                  ? 'bg-pine-teal-900/60 text-pine-teal-400'
+                  : 'bg-dust-grey-800 text-dust-grey-500',
+              )}
+            >
+              {agent}
+            </span>
+          ) : null}
+          {language ? (
+            <span
+              className={cn(
+                'rounded-full px-1.5 py-0.5 text-[10px] font-medium',
+                selected
+                  ? 'bg-pine-teal-900/60 text-pine-teal-400'
+                  : 'bg-dust-grey-800 text-dust-grey-500',
+              )}
+            >
+              {language}
+            </span>
+          ) : null}
+        </div>
+      </div>
+      <div className="mt-2 space-y-1">
+        <DevServiceDetail
+          label="start"
+          value={startDevCommand}
+          selected={selected}
+        />
+        {installCommand ? (
+          <DevServiceDetail
+            label="install"
+            value={installCommand}
+            selected={selected}
+          />
+        ) : null}
+        {image ? (
+          <DevServiceDetail label="image" value={image} selected={selected} />
+        ) : null}
+        {dockerfile ? (
+          <DevServiceDetail
+            label="dockerfile"
+            value={dockerfile}
+            selected={selected}
+          />
+        ) : null}
+      </div>
+    </button>
+  );
+}
+
+function DevServiceDetail({
+  label,
+  value,
+  selected,
+}: {
+  label: string;
+  value: string;
+  selected: boolean;
+}) {
+  return (
+    <p className="flex items-baseline gap-1.5 text-[11px] font-mono truncate">
+      <span
+        className={cn(
+          'shrink-0',
+          selected ? 'text-pine-teal-500' : 'text-dust-grey-600',
+        )}
+      >
+        {label}
+      </span>
+      <span
+        className={cn(
+          'truncate',
+          selected ? 'text-pine-teal-300/80' : 'text-dust-grey-400',
+        )}
+      >
+        {value}
+      </span>
+    </p>
   );
 }
 

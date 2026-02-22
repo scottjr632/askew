@@ -40,6 +40,7 @@ const createStackSchema = z
     name: z.string().trim().min(1).max(255).optional(),
     environmentMode: z.enum(['new', 'existing']),
     environmentId: z.string().trim().min(1).optional(),
+    devServiceName: z.string().trim().min(1).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.environmentMode === 'existing' && !data.environmentId) {
@@ -106,16 +107,31 @@ export const getStackPreviewForProject = createServerFn({
       const stackConfig = await inspectGitHubRepoForAskewStack(
         project.githubRepo,
       );
+      const devServiceOptions = getDevServiceOptions(stackConfig.services);
+      if (!devServiceOptions.length) {
+        throw new Error(
+          'askew.stack.toml must define at least one service with dev.start_dev_command.',
+        );
+      }
+      const selectedDevServiceName = chooseDevServiceName(
+        devServiceOptions,
+        stackConfig.devService,
+      );
       const nonDevServices = stackConfig.services.filter(
         (service) =>
           service.kind !== 'dev_server' &&
-          service.name !== stackConfig.devService,
+          service.name !== selectedDevServiceName,
+      );
+      const selectedDevService = stackConfig.services.find(
+        (service) => service.name === selectedDevServiceName,
       );
 
       return {
         stackName: stackConfig.stackName,
         configBranch: stackConfig.configBranch,
         relationships: stackConfig.relationships,
+        selectedDevServiceName,
+        devServiceOptions,
         services: [
           ...nonDevServices.map((service) => ({
             name: service.name,
@@ -125,14 +141,18 @@ export const getStackPreviewForProject = createServerFn({
             templateId: service.templateId,
             source: 'stack' as const,
           })),
-          {
-            name: `${stackConfig.devService}-<random>`,
-            kind: 'dev_server' as const,
-            image: stackConfig.devServerImage,
-            dockerfile: stackConfig.devServerDockerfile,
-            templateId: undefined,
-            source: 'dev_server' as const,
-          },
+          ...(selectedDevService
+            ? [
+                {
+                  name: `${selectedDevServiceName}-<random>`,
+                  kind: 'dev_server' as const,
+                  image: selectedDevService.image,
+                  dockerfile: selectedDevService.dockerfile,
+                  templateId: undefined,
+                  source: 'dev_server' as const,
+                },
+              ]
+            : []),
         ],
       };
     } catch (error) {
@@ -169,11 +189,34 @@ export const createStackForProject = createServerFn({ method: 'POST' })
     const stackConfig = await inspectGitHubRepoForAskewStack(
       project.githubRepo,
     );
+    const devServiceOptions = getDevServiceOptions(stackConfig.services);
+    if (!devServiceOptions.length) {
+      throw new Error(
+        'askew.stack.toml must define at least one service with dev.start_dev_command.',
+      );
+    }
+    const selectedDevServiceName = chooseDevServiceName(
+      devServiceOptions,
+      data.devServiceName ?? stackConfig.devService,
+    );
+    const selectedDevService = stackConfig.services.find(
+      (service) => service.name === selectedDevServiceName,
+    );
+    if (!selectedDevService) {
+      throw new Error(
+        `Dev service "${selectedDevServiceName}" was not found in askew.stack.toml.`,
+      );
+    }
+    if (!selectedDevService.image && !selectedDevService.dockerfile) {
+      throw new Error(
+        `Dev service "${selectedDevServiceName}" is missing image or dockerfile in askew.stack.toml.`,
+      );
+    }
     const stackName = data.name?.trim() || stackConfig.stackName;
     const nonDevServices = stackConfig.services.filter(
       (service) =>
         service.kind !== 'dev_server' &&
-        service.name !== stackConfig.devService,
+        service.name !== selectedDevServiceName,
     );
 
     const environment =
@@ -224,9 +267,9 @@ export const createStackForProject = createServerFn({ method: 'POST' })
       railwayEnvironmentId: environment.id,
       githubRepo: project.githubRepo,
       configBranch: stackConfig.configBranch,
-      devServiceName: stackConfig.devService,
-      devServerImage: stackConfig.devServerImage,
-      devServerDockerfile: stackConfig.devServerDockerfile,
+      devServiceName: selectedDevServiceName,
+      devServerImage: selectedDevService.image,
+      devServerDockerfile: selectedDevService.dockerfile,
     });
 
     await deployRailwayService({
@@ -235,11 +278,11 @@ export const createStackForProject = createServerFn({ method: 'POST' })
     });
 
     railwayServiceIDByLogicalName.set(
-      stackConfig.devService,
+      selectedDevServiceName,
       devServerService.id,
     );
     railwayServiceNameByLogicalName.set(
-      stackConfig.devService,
+      selectedDevServiceName,
       devServerService.name,
     );
 
@@ -601,4 +644,36 @@ function normalizeGithubRepoSource(repo: string) {
   }
 
   return `https://github.com/${repo}`;
+}
+
+function getDevServiceOptions(services: AskewStackService[]) {
+  return services
+    .filter((service) => Boolean(service.devStartDevCommand))
+    .map((service) => ({
+      name: service.name,
+      startDevCommand: service.devStartDevCommand!,
+      installCommand: service.devInstallCommand,
+      agent: service.devAgent,
+      image: service.image,
+      dockerfile: service.dockerfile,
+      language: service.language,
+    }));
+}
+
+function chooseDevServiceName(
+  options: Array<{ name: string }>,
+  preferredName?: string,
+) {
+  if (!options.length) {
+    throw new Error('No dev services available.');
+  }
+
+  if (
+    preferredName &&
+    options.some((option) => option.name === preferredName)
+  ) {
+    return preferredName;
+  }
+
+  return options[0].name;
 }

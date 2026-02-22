@@ -22,6 +22,7 @@ import type {
   stacksUpsertRailwayServiceVariablesMutation,
   stacksUpsertRailwayServiceVariablesMutation$variables,
 } from './__generated__/stacksUpsertRailwayServiceVariablesMutation.graphql';
+import type { stacksUpdateRailwayServiceInstanceMutation } from './__generated__/stacksUpdateRailwayServiceInstanceMutation.graphql';
 
 const { graphql } = RelayRuntime;
 
@@ -76,14 +77,18 @@ export const getRailwayEnvironmentsForProject = createServerFn({
       return [];
     }
 
-    const environments = await listRailwayEnvironments(project.railwayProjectID);
+    const environments = await listRailwayEnvironments(
+      project.railwayProjectID,
+    );
     return environments;
   });
 
 export const getStackPreviewForProject = createServerFn({
   method: 'GET',
 })
-  .inputValidator((data: unknown) => getStackPreviewForProjectSchema.parse(data))
+  .inputValidator((data: unknown) =>
+    getStackPreviewForProjectSchema.parse(data),
+  )
   .handler(async ({ data }) => {
     const project = await db.query.projectsTable.findFirst({
       where: eq(projectsTable.id, data.projectId),
@@ -98,10 +103,13 @@ export const getStackPreviewForProject = createServerFn({
     }
 
     try {
-      const stackConfig = await inspectGitHubRepoForAskewStack(project.githubRepo);
+      const stackConfig = await inspectGitHubRepoForAskewStack(
+        project.githubRepo,
+      );
       const nonDevServices = stackConfig.services.filter(
         (service) =>
-          service.kind !== 'dev_server' && service.name !== stackConfig.devService,
+          service.kind !== 'dev_server' &&
+          service.name !== stackConfig.devService,
       );
 
       return {
@@ -113,6 +121,7 @@ export const getStackPreviewForProject = createServerFn({
             name: service.name,
             kind: service.kind,
             image: service.image,
+            dockerfile: service.dockerfile,
             templateId: service.templateId,
             source: 'stack' as const,
           })),
@@ -120,6 +129,7 @@ export const getStackPreviewForProject = createServerFn({
             name: `${stackConfig.devService}-<random>`,
             kind: 'dev_server' as const,
             image: stackConfig.devServerImage,
+            dockerfile: stackConfig.devServerDockerfile,
             templateId: undefined,
             source: 'dev_server' as const,
           },
@@ -156,11 +166,14 @@ export const createStackForProject = createServerFn({ method: 'POST' })
       throw new Error('This project is missing a GitHub repository.');
     }
 
-    const stackConfig = await inspectGitHubRepoForAskewStack(project.githubRepo);
+    const stackConfig = await inspectGitHubRepoForAskewStack(
+      project.githubRepo,
+    );
     const stackName = data.name?.trim() || stackConfig.stackName;
     const nonDevServices = stackConfig.services.filter(
       (service) =>
-        service.kind !== 'dev_server' && service.name !== stackConfig.devService,
+        service.kind !== 'dev_server' &&
+        service.name !== stackConfig.devService,
     );
 
     const environment =
@@ -192,6 +205,8 @@ export const createStackForProject = createServerFn({ method: 'POST' })
       const createdService = await createRailwayService({
         railwayProjectId: project.railwayProjectID,
         railwayEnvironmentId: environment.id,
+        githubRepo: project.githubRepo,
+        configBranch: stackConfig.configBranch,
         service,
       });
 
@@ -207,8 +222,11 @@ export const createStackForProject = createServerFn({ method: 'POST' })
     const devServerService = await createRailwayDevServer({
       railwayProjectId: project.railwayProjectID,
       railwayEnvironmentId: environment.id,
+      githubRepo: project.githubRepo,
+      configBranch: stackConfig.configBranch,
       devServiceName: stackConfig.devService,
       devServerImage: stackConfig.devServerImage,
+      devServerDockerfile: stackConfig.devServerDockerfile,
     });
 
     await deployRailwayService({
@@ -216,7 +234,10 @@ export const createStackForProject = createServerFn({ method: 'POST' })
       railwayServiceId: devServerService.id,
     });
 
-    railwayServiceIDByLogicalName.set(stackConfig.devService, devServerService.id);
+    railwayServiceIDByLogicalName.set(
+      stackConfig.devService,
+      devServerService.id,
+    );
     railwayServiceNameByLogicalName.set(
       stackConfig.devService,
       devServerService.name,
@@ -340,11 +361,17 @@ async function createRailwayEnvironment(railwayProjectId: string) {
 async function createRailwayService(input: {
   railwayProjectId: string;
   railwayEnvironmentId: string;
+  githubRepo: string;
+  configBranch: string;
   service: AskewStackService;
 }) {
-  if (input.service.kind === 'container' && !input.service.image) {
+  if (
+    input.service.kind === 'container' &&
+    !input.service.image &&
+    !input.service.dockerfile
+  ) {
     throw new Error(
-      `Service "${input.service.name}" is missing image in askew.stack.toml.`,
+      `Service "${input.service.name}" is missing image or dockerfile in askew.stack.toml.`,
     );
   }
 
@@ -354,29 +381,47 @@ async function createRailwayService(input: {
     name: input.service.name,
   };
 
-  if (input.service.kind === 'container' && input.service.image) {
-    createInput.source = {
-      image: input.service.image,
-    };
+  if (input.service.kind === 'container') {
+    if (input.service.image) {
+      createInput.source = {
+        image: input.service.image,
+      };
+    } else if (input.service.dockerfile) {
+      createInput.source = {
+        repo: normalizeGithubRepoSource(input.githubRepo),
+      };
+      createInput.branch = input.configBranch;
+    }
   }
 
   if (input.service.kind === 'managed') {
     createInput.templateId = input.service.templateId;
   }
 
-  const data = await makeRailwayGraphQLRequest<stacksCreateRailwayServiceMutation>(
-    graphql`
-      mutation stacksCreateRailwayServiceMutation($input: ServiceCreateInput!) {
-        serviceCreate(input: $input) {
-          id
-          name
+  const data =
+    await makeRailwayGraphQLRequest<stacksCreateRailwayServiceMutation>(
+      graphql`
+        mutation stacksCreateRailwayServiceMutation(
+          $input: ServiceCreateInput!
+        ) {
+          serviceCreate(input: $input) {
+            id
+            name
+          }
         }
-      }
-    `,
-    {
-      input: createInput,
-    },
-  );
+      `,
+      {
+        input: createInput,
+      },
+    );
+
+  if (input.service.kind === 'container' && input.service.dockerfile) {
+    await updateRailwayServiceInstance({
+      railwayEnvironmentId: input.railwayEnvironmentId,
+      railwayServiceId: data.serviceCreate.id,
+      dockerfilePath: input.service.dockerfile,
+    });
+  }
 
   return data.serviceCreate;
 }
@@ -384,24 +429,59 @@ async function createRailwayService(input: {
 async function createRailwayDevServer(input: {
   railwayProjectId: string;
   railwayEnvironmentId: string;
+  githubRepo: string;
+  configBranch: string;
   devServiceName: string;
   devServerImage?: string;
+  devServerDockerfile?: string;
 }) {
-  if (!input.devServerImage) {
+  if (!input.devServerImage && !input.devServerDockerfile) {
     throw new Error(
-      'askew.stack.toml is missing dev_server.image required to deploy a dev server.',
+      'askew.stack.toml is missing image or dockerfile for the dev service in [[services]].',
     );
   }
 
   return createRailwayService({
     railwayProjectId: input.railwayProjectId,
     railwayEnvironmentId: input.railwayEnvironmentId,
+    githubRepo: input.githubRepo,
+    configBranch: input.configBranch,
     service: {
       kind: 'container',
       name: `${input.devServiceName}-${randomNameSuffix()}`,
       image: input.devServerImage,
+      dockerfile: input.devServerDockerfile,
     },
   });
+}
+
+async function updateRailwayServiceInstance(input: {
+  railwayEnvironmentId: string;
+  railwayServiceId: string;
+  dockerfilePath: string;
+}) {
+  await makeRailwayGraphQLRequest<stacksUpdateRailwayServiceInstanceMutation>(
+    graphql`
+      mutation stacksUpdateRailwayServiceInstanceMutation(
+        $environmentId: String!
+        $serviceId: String!
+        $input: ServiceInstanceUpdateInput!
+      ) {
+        serviceInstanceUpdate(
+          environmentId: $environmentId
+          serviceId: $serviceId
+          input: $input
+        )
+      }
+    `,
+    {
+      environmentId: input.railwayEnvironmentId,
+      serviceId: input.railwayServiceId,
+      input: {
+        dockerfilePath: input.dockerfilePath,
+      },
+    },
+  );
 }
 
 async function deployRailwayService(input: {
@@ -509,4 +589,16 @@ async function upsertRailwayServiceVariables(input: {
 
 function randomNameSuffix() {
   return Math.random().toString(36).slice(2, 8);
+}
+
+function normalizeGithubRepoSource(repo: string) {
+  if (
+    repo.startsWith('https://') ||
+    repo.startsWith('http://') ||
+    repo.startsWith('git@')
+  ) {
+    return repo;
+  }
+
+  return `https://github.com/${repo}`;
 }

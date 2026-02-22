@@ -432,6 +432,11 @@ function ProjectDetailPage() {
                                         image: {service.image}
                                       </p>
                                     ) : null}
+                                    {service.dockerfile ? (
+                                      <p className="text-[11px] text-dust-grey-500 mt-1 truncate">
+                                        dockerfile: {service.dockerfile}
+                                      </p>
+                                    ) : null}
                                     {service.templateId ? (
                                       <p className="text-[11px] text-dust-grey-500 mt-1 truncate">
                                         template: {service.templateId}

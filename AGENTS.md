@@ -1,10 +1,12 @@
 # Agent Instructions
 
 ## UI Work
+
 - For any task touching UI, styles, or components, read `docs/ui-components.md` first.
 - Treat `docs/ui-components.md` as the project source of truth for shadcn usage, theme rules, button variants, and verification commands.
 
 ## Railway GraphQL Work
+
 - For Railway GraphQL calls, always use Relay operations and generated Relay types.
 - Do not hand-roll Railway GraphQL query strings and response interfaces in server functions.
 - Use `makeRailwayGraphQLRequest` for Railway operations.

@@ -9,7 +9,11 @@
 // @ts-nocheck
 
 import type { ConcreteRequest } from 'relay-runtime';
-export type PublicRuntime = "LEGACY" | "UNSPECIFIED" | "V2" | "%future added value";
+export type PublicRuntime =
+  | 'LEGACY'
+  | 'UNSPECIFIED'
+  | 'V2'
+  | '%future added value';
 export type ProjectCreateInput = {
   defaultEnvironmentName?: string | null | undefined;
   description?: string | null | undefined;
@@ -38,68 +42,68 @@ export type projectsCreateRailwayProjectMutation = {
   variables: projectsCreateRailwayProjectMutation$variables;
 };
 
-const node: ConcreteRequest = (function(){
-var v0 = [
-  {
-    "defaultValue": null,
-    "kind": "LocalArgument",
-    "name": "input"
-  }
-],
-v1 = [
-  {
-    "alias": null,
-    "args": [
+const node: ConcreteRequest = (function () {
+  var v0 = [
       {
-        "kind": "Variable",
-        "name": "input",
-        "variableName": "input"
-      }
+        defaultValue: null,
+        kind: 'LocalArgument',
+        name: 'input',
+      },
     ],
-    "concreteType": "Project",
-    "kind": "LinkedField",
-    "name": "projectCreate",
-    "plural": false,
-    "selections": [
+    v1 = [
       {
-        "alias": null,
-        "args": null,
-        "kind": "ScalarField",
-        "name": "id",
-        "storageKey": null
-      }
-    ],
-    "storageKey": null
-  }
-];
-return {
-  "fragment": {
-    "argumentDefinitions": (v0/*: any*/),
-    "kind": "Fragment",
-    "metadata": null,
-    "name": "projectsCreateRailwayProjectMutation",
-    "selections": (v1/*: any*/),
-    "type": "Mutation",
-    "abstractKey": null
-  },
-  "kind": "Request",
-  "operation": {
-    "argumentDefinitions": (v0/*: any*/),
-    "kind": "Operation",
-    "name": "projectsCreateRailwayProjectMutation",
-    "selections": (v1/*: any*/)
-  },
-  "params": {
-    "cacheID": "55e3a65a65c71295b8c0fef119df9530",
-    "id": null,
-    "metadata": {},
-    "name": "projectsCreateRailwayProjectMutation",
-    "operationKind": "mutation",
-    "text": "mutation projectsCreateRailwayProjectMutation(\n  $input: ProjectCreateInput!\n) {\n  projectCreate(input: $input) {\n    id\n  }\n}\n"
-  }
-};
+        alias: null,
+        args: [
+          {
+            kind: 'Variable',
+            name: 'input',
+            variableName: 'input',
+          },
+        ],
+        concreteType: 'Project',
+        kind: 'LinkedField',
+        name: 'projectCreate',
+        plural: false,
+        selections: [
+          {
+            alias: null,
+            args: null,
+            kind: 'ScalarField',
+            name: 'id',
+            storageKey: null,
+          },
+        ],
+        storageKey: null,
+      },
+    ];
+  return {
+    fragment: {
+      argumentDefinitions: v0 /*: any*/,
+      kind: 'Fragment',
+      metadata: null,
+      name: 'projectsCreateRailwayProjectMutation',
+      selections: v1 /*: any*/,
+      type: 'Mutation',
+      abstractKey: null,
+    },
+    kind: 'Request',
+    operation: {
+      argumentDefinitions: v0 /*: any*/,
+      kind: 'Operation',
+      name: 'projectsCreateRailwayProjectMutation',
+      selections: v1 /*: any*/,
+    },
+    params: {
+      cacheID: '55e3a65a65c71295b8c0fef119df9530',
+      id: null,
+      metadata: {},
+      name: 'projectsCreateRailwayProjectMutation',
+      operationKind: 'mutation',
+      text: 'mutation projectsCreateRailwayProjectMutation(\n  $input: ProjectCreateInput!\n) {\n  projectCreate(input: $input) {\n    id\n  }\n}\n',
+    },
+  };
 })();
 
-(node as any).hash = "dc19231c523ae3cde4dbe1a0d01144eb";
+(node as any).hash = 'dc19231c523ae3cde4dbe1a0d01144eb';
 
 export default node;

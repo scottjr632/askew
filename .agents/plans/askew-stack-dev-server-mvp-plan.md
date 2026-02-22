@@ -1,6 +1,7 @@
 ## Askew Stack + Dev Server MVP Design (UI-Only + DB Tracking)
 
 ### Summary
+
 Build a file-driven stack system (`askew.stack.toml`) that provisions Railway resources for development, with exactly one dev server per stack and optional supporting services. All user interactions happen through the Askew UI (no CLI in MVP). The system stores stack definitions and runtime associations in Askew's database, including links to Railway project/environment/service/domain resources.
 
 MVP supports remote Codex/OpenCode endpoints, optional public Railway URLs, and managed add-ons via raw Railway template IDs.

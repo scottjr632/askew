@@ -298,7 +298,7 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
       continue;
     }
 
-    const keyValueMatch = trimmed.match(/^([A-Za-z0-9_-]+)\s*=\s*(.+)$/);
+    const keyValueMatch = trimmed.match(/^([A-Za-z0-9_.-]+)\s*=\s*(.+)$/);
     if (!keyValueMatch) {
       continue;
     }
@@ -360,6 +360,50 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
     devService = 'dev_server';
   }
 
+  const devRuntimeServices = services.filter((service) =>
+    Boolean(
+      service['dev.path'] ||
+        service.dev_path ||
+        service['dev.install_command'] ||
+        service.dev_install_command ||
+        service['dev.start_dev_command'] ||
+        service.dev_start_dev_command ||
+        service['dev.agent'] ||
+        service.dev_agent ||
+        service.language ||
+        service['dev.language'] ||
+        service.dev_language,
+    ),
+  );
+
+  if (!devService && devRuntimeServices.length) {
+    devService = resolveServiceName(devRuntimeServices[0], 0, 'container');
+  }
+
+  if (devRuntimeServices.length > 1) {
+    throw new Error(
+      'askew.stack.toml has multiple services with dev.* runtime metadata. Keep dev runtime metadata on a single service.',
+    );
+  }
+
+  if (!agent && devService) {
+    const matchingService = services.find((service, index) => {
+      const serviceName = resolveServiceName(
+        service,
+        index,
+        normalizeServiceKind(service.kind),
+      );
+      return serviceName === devService;
+    });
+
+    if (matchingService) {
+      agent =
+        matchingService['dev.agent'] ??
+        matchingService.dev_agent ??
+        matchingService.agent;
+    }
+  }
+
   if (!stackName) {
     throw new Error(
       'askew.stack.toml is missing a stack name (expected top-level `name = "..."`).',
@@ -368,7 +412,7 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
 
   if (!devService) {
     throw new Error(
-      'askew.stack.toml is missing a dev service definition in `[dev_server]`.',
+      'askew.stack.toml is missing a dev service definition. Add dev.* runtime metadata to a service in [[services]].',
     );
   }
 
@@ -377,6 +421,33 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
     devService,
     agent,
   };
+}
+
+function normalizeServiceKind(input: string | undefined) {
+  if (!input) {
+    return 'container';
+  }
+
+  if (input === 'container' || input === 'managed' || input === 'dev_server') {
+    return input;
+  }
+
+  return 'container';
+}
+
+function resolveServiceName(
+  service: Record<string, string | undefined>,
+  index: number,
+  kind: string,
+) {
+  return (
+    service.service ??
+    service.service_name ??
+    service.name ??
+    service.service_key ??
+    service.key ??
+    `${kind}-${index + 1}`
+  );
 }
 
 function parseTomlScalar(rawValue: string) {

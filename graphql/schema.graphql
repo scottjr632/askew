@@ -3,9 +3,13 @@ Indicates exactly one field must be supplied and this field must not be `null`.
 """
 directive @oneOf on INPUT_OBJECT
 
-"""Exposes a URL that specifies the behavior of this scalar."""
+"""
+Exposes a URL that specifies the behavior of this scalar.
+"""
 directive @specifiedBy(
-  """The URL that specifies the behavior of this scalar."""
+  """
+  The URL that specifies the behavior of this scalar.
+  """
   url: String!
 ) on SCALAR
 
@@ -90,9 +94,13 @@ type AdoptionInfo implements Node {
   workspace: Workspace!
 }
 
-"""The aggregated usage of a single measurement."""
+"""
+The aggregated usage of a single measurement.
+"""
 type AggregatedUsage {
-  """The measurement that was aggregated."""
+  """
+  The measurement that was aggregated.
+  """
   measurement: MetricMeasurement!
 
   """
@@ -100,7 +108,9 @@ type AggregatedUsage {
   """
   tags: MetricTags!
 
-  """The aggregated value."""
+  """
+  The aggregated value.
+  """
   value: Float!
 }
 
@@ -116,9 +126,13 @@ type ApiToken implements Node {
   workspaceId: String
 }
 
-"""Information about the current API token and its accessible workspaces."""
+"""
+Information about the current API token and its accessible workspaces.
+"""
 type ApiTokenContext {
-  """Workspaces this subject can operate on via this token or session."""
+  """
+  Workspaces this subject can operate on via this token or session.
+  """
   workspaces: [ApiTokenWorkspace!]!
 }
 
@@ -164,19 +178,29 @@ type AuditLogEventTypeInfo {
 }
 
 input AuditLogFilterInput {
-  """Filter events created on or before this date"""
+  """
+  Filter events created on or before this date
+  """
   endDate: DateTime
 
-  """Filter events for a single environment"""
+  """
+  Filter events for a single environment
+  """
   environmentId: String
 
-  """List of event types to filter by"""
+  """
+  List of event types to filter by
+  """
   eventTypes: [String!]
 
-  """Filter events for a single project"""
+  """
+  Filter events for a single project
+  """
   projectId: String
 
-  """Filter events created on or after this date"""
+  """
+  Filter events created on or after this date
+  """
   startDate: DateTime
 }
 
@@ -189,7 +213,9 @@ The `BigInt` scalar type represents non-fractional signed whole numeric values.
 """
 scalar BigInt
 
-"""The billing period for a customers subscription."""
+"""
+The billing period for a customers subscription.
+"""
 type BillingPeriod {
   end: DateTime!
   start: DateTime!
@@ -212,10 +238,14 @@ input BucketCreateInput {
   """
   environmentId: String
 
-  """The name of the bucket"""
+  """
+  The name of the bucket
+  """
   name: String
 
-  """The project to create the bucket in"""
+  """
+  The project to create the bucket in
+  """
   projectId: String!
 }
 
@@ -253,7 +283,9 @@ enum CDNProvider {
   UNRECOGNIZED
 }
 
-"""The type of error that occurred during certificate issuance"""
+"""
+The type of error that occurred during certificate issuance
+"""
 enum CertificateErrorType {
   CERTIFICATE_ERROR_TYPE_AUTHORIZATION_FAILED
   CERTIFICATE_ERROR_TYPE_DNS_VALIDATION
@@ -330,7 +362,9 @@ type ComplianceAgreementsInfo {
   """
   hasBAA: Boolean!
 
-  """Whether the workspace has a Data Processing Agreement (GDPR)"""
+  """
+  Whether the workspace has a Data Processing Agreement (GDPR)
+  """
   hasDPA: Boolean!
 }
 
@@ -400,13 +434,19 @@ input CustomDomainCreateInput {
 type CustomDomainStatus {
   cdnProvider: CDNProvider
 
-  """Human-readable error message when certificate issuance fails"""
+  """
+  Human-readable error message when certificate issuance fails
+  """
   certificateErrorMessage: String
 
-  """Structured error type for programmatic handling"""
+  """
+  Structured error type for programmatic handling
+  """
   certificateErrorType: CertificateErrorType
 
-  """Whether the certificate issuance can be retried"""
+  """
+  Whether the certificate issuance can be retried
+  """
   certificateRetryable: Boolean
   certificateStatus: CertificateStatus!
   certificateStatusDetailed: CertificateStatusDetailed
@@ -435,9 +475,16 @@ type Customer implements Node {
   billingEmail: String
   billingPeriod: BillingPeriod!
 
-  """The total amount of unused credits for the customer."""
+  """
+  The total amount of unused credits for the customer.
+  """
   creditBalance: Float!
-  credits(after: String, before: String, first: Int, last: Int): CustomerCreditsConnection!
+  credits(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): CustomerCreditsConnection!
 
   """
   The current usage for the customer. This value is cached and may not be up to date.
@@ -542,7 +589,9 @@ type Deployment implements Node {
   createdAt: DateTime!
   creator: DeploymentCreator
 
-  """Check if a deployment's instances have all stopped"""
+  """
+  Check if a deployment's instances have all stopped
+  """
   deploymentStopped: Boolean!
   diagnosis: DeploymentDiagnosis
   environment: Environment!
@@ -776,13 +825,19 @@ type DomainAvailable {
 type DomainWithStatus {
   cdnProvider: CDNProvider
 
-  """Human-readable error message when certificate issuance fails"""
+  """
+  Human-readable error message when certificate issuance fails
+  """
   certificateErrorMessage: String
 
-  """Structured error type for programmatic handling"""
+  """
+  Structured error type for programmatic handling
+  """
   certificateErrorType: CertificateErrorType
 
-  """Whether the certificate issuance can be retried"""
+  """
+  Whether the certificate issuance can be retried
+  """
   certificateRetryable: Boolean
   certificateStatus: CertificateStatus!
   certificateStatusDetailed: CertificateStatusDetailed
@@ -812,26 +867,49 @@ type Environment implements Node {
   config(decryptVariables: Boolean): EnvironmentConfig!
   createdAt: DateTime!
   deletedAt: DateTime
-  deploymentTriggers(after: String, before: String, first: Int, last: Int): EnvironmentDeploymentTriggersConnection!
-  deployments(after: String, before: String, first: Int, last: Int): EnvironmentDeploymentsConnection!
+  deploymentTriggers(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): EnvironmentDeploymentTriggersConnection!
+  deployments(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): EnvironmentDeploymentsConnection!
   id: ID!
   isEphemeral: Boolean!
   meta: EnvironmentMeta
   name: String!
   projectId: String!
-  serviceInstances(after: String, before: String, first: Int, last: Int): EnvironmentServiceInstancesConnection!
+  serviceInstances(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): EnvironmentServiceInstancesConnection!
   sourceEnvironment: Environment
   unmergedChangesCount: Int
   updatedAt: DateTime!
-  variables(after: String, before: String, first: Int, last: Int): EnvironmentVariablesConnection!
-  volumeInstances(after: String, before: String, first: Int, last: Int): EnvironmentVolumeInstancesConnection!
+  variables(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): EnvironmentVariablesConnection!
+  volumeInstances(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): EnvironmentVolumeInstancesConnection!
 }
 
 """
-
 EnvironmentConfig is a custom scalar type that represents the serializedConfig for an environment.
 JSON Schema: https://backboard.railway.com/schema/environment.schema.json
-
 """
 scalar EnvironmentConfig
 
@@ -846,7 +924,9 @@ input EnvironmentCreateInput {
   name: String!
   projectId: String!
 
-  """When committing the changes immediately, skip any initial deployments."""
+  """
+  When committing the changes immediately, skip any initial deployments.
+  """
   skipInitialDeploys: Boolean
 
   """
@@ -956,12 +1036,18 @@ type EnvironmentVolumeInstancesConnectionEdge {
   node: VolumeInstance!
 }
 
-"""The estimated usage of a single measurement."""
+"""
+The estimated usage of a single measurement.
+"""
 type EstimatedUsage {
-  """The estimated value."""
+  """
+  The estimated value.
+  """
   estimatedValue: Float!
 
-  """The measurement that was estimated."""
+  """
+  The measurement that was estimated.
+  """
   measurement: MetricMeasurement!
   projectId: String!
 }
@@ -997,10 +1083,14 @@ input EventStringListFilter {
 }
 
 input ExplicitOwnerInput {
-  """The ID of the owner"""
+  """
+  The ID of the owner
+  """
   id: String!
 
-  """The type of owner"""
+  """
+  The type of owner
+  """
   type: ResourceOwnerType
 }
 
@@ -1033,20 +1123,30 @@ input FeatureFlagToggleInput {
 }
 
 type FunctionRuntime {
-  """The image of the function runtime"""
+  """
+  The image of the function runtime
+  """
   image: String!
 
-  """The latest version of the function runtime"""
+  """
+  The latest version of the function runtime
+  """
   latestVersion: FunctionRuntimeVersion!
 
-  """The name of the function runtime"""
+  """
+  The name of the function runtime
+  """
   name: FunctionRuntimeName!
 
-  """The versions of the function runtime"""
+  """
+  The versions of the function runtime
+  """
   versions: [FunctionRuntimeVersion!]!
 }
 
-"""Supported function runtime environments"""
+"""
+Supported function runtime environments
+"""
 enum FunctionRuntimeName {
   bun
 }
@@ -1098,7 +1198,9 @@ type GitHubRepoWithoutInstallation {
   name: String!
 }
 
-"""An SSH public key from GitHub."""
+"""
+An SSH public key from GitHub.
+"""
 type GitHubSshKey {
   id: Int!
   key: String!
@@ -1117,66 +1219,108 @@ input HerokuImportVariablesInput {
   serviceId: String!
 }
 
-"""The result of a http logs query."""
+"""
+The result of a http logs query.
+"""
 type HttpLog {
-  """The client user agent"""
+  """
+  The client user agent
+  """
   clientUa: String!
 
-  """The deployment ID that was requested"""
+  """
+  The deployment ID that was requested
+  """
   deploymentId: String!
 
-  """The deployment instance ID that was requested"""
+  """
+  The deployment instance ID that was requested
+  """
   deploymentInstanceId: String!
 
-  """The downstream HTTP protocol version"""
+  """
+  The downstream HTTP protocol version
+  """
   downstreamProto: String!
 
-  """The edge region the client connected to"""
+  """
+  The edge region the client connected to
+  """
   edgeRegion: String!
 
-  """The requested host"""
+  """
+  The requested host
+  """
   host: String!
 
-  """The http status of the log"""
+  """
+  The http status of the log
+  """
   httpStatus: Int!
 
-  """The request HTTP method"""
+  """
+  The request HTTP method
+  """
   method: String!
 
-  """The requested path"""
+  """
+  The requested path
+  """
   path: String!
 
-  """The unique request ID"""
+  """
+  The unique request ID
+  """
   requestId: String!
 
-  """Details about the upstream response"""
+  """
+  Details about the upstream response
+  """
   responseDetails: String!
 
-  """Received bytes"""
+  """
+  Received bytes
+  """
   rxBytes: Int!
 
-  """The source IP of the request"""
+  """
+  The source IP of the request
+  """
   srcIp: String!
 
-  """The timestamp the log was created"""
+  """
+  The timestamp the log was created
+  """
   timestamp: String!
 
-  """The total duration the request took"""
+  """
+  The total duration the request took
+  """
   totalDuration: Int!
 
-  """Outgoing bytes"""
+  """
+  Outgoing bytes
+  """
   txBytes: Int!
 
-  """The upstream address"""
+  """
+  The upstream address
+  """
   upstreamAddress: String!
 
-  """Any upstream errors that occurred"""
+  """
+  Any upstream errors that occurred
+  """
   upstreamErrors: String!
 
-  """The upstream HTTP protocol version"""
+  """
+  The upstream HTTP protocol version
+  """
   upstreamProto: String!
 
-  """How long the upstream request took to respond"""
+  """
+  How long the upstream request took to respond
+  """
   upstreamRqDuration: Int!
 }
 
@@ -1203,7 +1347,12 @@ type Integration implements Node {
 
 type IntegrationAuth implements Node {
   id: ID!
-  integrations(after: String, before: String, first: Int, last: Int): IntegrationAuthIntegrationsConnection!
+  integrations(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): IntegrationAuthIntegrationsConnection!
   provider: String!
   providerId: String!
 }
@@ -1261,25 +1410,39 @@ enum KeyType {
   UNRECOGNIZED
 }
 
-"""The result of a logs query."""
+"""
+The result of a logs query.
+"""
 type Log {
-  """The attributes that were parsed from a structured log"""
+  """
+  The attributes that were parsed from a structured log
+  """
   attributes: [LogAttribute!]!
 
-  """The contents of the log message"""
+  """
+  The contents of the log message
+  """
   message: String!
 
-  """The severity of the log message (eg. err)"""
+  """
+  The severity of the log message (eg. err)
+  """
   severity: String
 
-  """The tags that were associated with the log"""
+  """
+  The tags that were associated with the log
+  """
   tags: LogTags
 
-  """The timestamp of the log message in format RFC3339 (nano)"""
+  """
+  The timestamp of the log message in format RFC3339 (nano)
+  """
   timestamp: String!
 }
 
-"""The attributes associated with a structured log"""
+"""
+The attributes associated with a structured log
+"""
 type LogAttribute {
   key: String!
   value: String!
@@ -1290,7 +1453,9 @@ input LoginSessionAuthInput {
   hostname: String
 }
 
-"""The tags associated with a specific log"""
+"""
+The tags associated with a specific log
+"""
 type LogTags {
   deploymentId: String
   deploymentInstanceId: String
@@ -1315,18 +1480,24 @@ enum MaintenanceStatus {
   NOTSTARTEDYET
 }
 
-"""A single sample of a metric."""
+"""
+A single sample of a metric.
+"""
 type Metric {
   """
   The timestamp of the sample. Represented has number of seconds since the Unix epoch.
   """
   ts: Int!
 
-  """The value of the sample."""
+  """
+  The value of the sample.
+  """
   value: Float!
 }
 
-"""A thing that can be measured on Railway."""
+"""
+A thing that can be measured on Railway.
+"""
 enum MetricMeasurement {
   BACKUP_USAGE_GB
   CPU_LIMIT
@@ -1342,9 +1513,13 @@ enum MetricMeasurement {
   UNRECOGNIZED
 }
 
-"""The result of a metrics query."""
+"""
+The result of a metrics query.
+"""
 type MetricsResult {
-  """The measurement of the metric."""
+  """
+  The measurement of the metric.
+  """
   measurement: MetricMeasurement!
 
   """
@@ -1352,11 +1527,15 @@ type MetricsResult {
   """
   tags: MetricTags!
 
-  """The samples of the metric."""
+  """
+  The samples of the metric.
+  """
   values: [Metric!]!
 }
 
-"""A property that can be used to group metrics."""
+"""
+A property that can be used to group metrics.
+"""
 enum MetricTag {
   DEPLOYMENT_ID
   DEPLOYMENT_INSTANCE_ID
@@ -1372,7 +1551,9 @@ enum MetricTag {
   VOLUME_INSTANCE_ID
 }
 
-"""The tags that were used to group the metric."""
+"""
+The tags that were used to group the metric.
+"""
 type MetricTags {
   deploymentId: String
   deploymentInstanceId: String
@@ -1408,123 +1589,229 @@ type MonitorThresholdConfig {
 }
 
 type Mutation {
-  """Creates a new API token."""
+  """
+  Creates a new API token.
+  """
   apiTokenCreate(input: ApiTokenCreateInput!): String!
 
-  """Deletes an API token."""
+  """
+  Deletes an API token.
+  """
   apiTokenDelete(id: String!): Boolean!
 
-  """Sets the base environment override for a deployment trigger."""
-  baseEnvironmentOverride(id: String!, input: BaseEnvironmentOverrideInput!): Boolean!
+  """
+  Sets the base environment override for a deployment trigger.
+  """
+  baseEnvironmentOverride(
+    id: String!
+    input: BaseEnvironmentOverrideInput!
+  ): Boolean!
 
-  """Create a bucket in a project"""
+  """
+  Create a bucket in a project
+  """
   bucketCreate(input: BucketCreateInput!): Bucket!
 
-  """Reset the credentials for a bucket in an environment"""
-  bucketCredentialsReset(bucketId: String!, environmentId: String!, projectId: String!): BucketS3CompatibleCredentials!
+  """
+  Reset the credentials for a bucket in an environment
+  """
+  bucketCredentialsReset(
+    bucketId: String!
+    environmentId: String!
+    projectId: String!
+  ): BucketS3CompatibleCredentials!
 
-  """Updates a bucket."""
+  """
+  Updates a bucket.
+  """
   bucketUpdate(id: String!, input: BucketUpdateInput!): Bucket!
 
-  """Track events from the Railway CLI"""
+  """
+  Track events from the Railway CLI
+  """
   cliEventTrack(input: CliEventTrackInput!): Boolean!
 
-  """Creates a new custom domain."""
+  """
+  Creates a new custom domain.
+  """
   customDomainCreate(input: CustomDomainCreateInput!): CustomDomain!
 
-  """Deletes a custom domain."""
+  """
+  Deletes a custom domain.
+  """
   customDomainDelete(id: String!): Boolean!
 
-  """Updates a custom domain."""
-  customDomainUpdate(environmentId: String!, id: String!, targetPort: Int): Boolean!
+  """
+  Updates a custom domain.
+  """
+  customDomainUpdate(
+    environmentId: String!
+    id: String!
+    targetPort: Int
+  ): Boolean!
 
-  """Create a free plan subscription for a customer"""
+  """
+  Create a free plan subscription for a customer
+  """
   customerCreateFreePlanSubscription(id: String!): Boolean!
 
-  """Toggle whether a customer is automatically withdrawing to credits"""
-  customerTogglePayoutsToCredits(customerId: String!, input: customerTogglePayoutsToCreditsInput!): Boolean!
+  """
+  Toggle whether a customer is automatically withdrawing to credits
+  """
+  customerTogglePayoutsToCredits(
+    customerId: String!
+    input: customerTogglePayoutsToCreditsInput!
+  ): Boolean!
 
-  """Approves a deployment."""
+  """
+  Approves a deployment.
+  """
   deploymentApprove(id: String!): Boolean!
 
-  """Cancels a deployment."""
+  """
+  Cancels a deployment.
+  """
   deploymentCancel(id: String!): Boolean!
 
-  """Invoke a deployment instance execution."""
-  deploymentInstanceExecutionCreate(input: DeploymentInstanceExecutionCreateInput!): Boolean!
+  """
+  Invoke a deployment instance execution.
+  """
+  deploymentInstanceExecutionCreate(
+    input: DeploymentInstanceExecutionCreateInput!
+  ): Boolean!
 
-  """Redeploys a deployment."""
+  """
+  Redeploys a deployment.
+  """
   deploymentRedeploy(id: String!, usePreviousImageTag: Boolean): Deployment!
 
-  """Removes a deployment."""
+  """
+  Removes a deployment.
+  """
   deploymentRemove(id: String!): Boolean!
 
-  """Restarts a deployment."""
+  """
+  Restarts a deployment.
+  """
   deploymentRestart(id: String!): Boolean!
 
-  """Rolls back to a deployment."""
+  """
+  Rolls back to a deployment.
+  """
   deploymentRollback(id: String!): Boolean!
 
-  """Stops a deployment."""
+  """
+  Stops a deployment.
+  """
   deploymentStop(id: String!): Boolean!
 
-  """Creates a deployment trigger."""
-  deploymentTriggerCreate(input: DeploymentTriggerCreateInput!): DeploymentTrigger!
+  """
+  Creates a deployment trigger.
+  """
+  deploymentTriggerCreate(
+    input: DeploymentTriggerCreateInput!
+  ): DeploymentTrigger!
 
-  """Deletes a deployment trigger."""
+  """
+  Deletes a deployment trigger.
+  """
   deploymentTriggerDelete(id: String!): Boolean!
 
-  """Updates a deployment trigger."""
-  deploymentTriggerUpdate(id: String!, input: DeploymentTriggerUpdateInput!): DeploymentTrigger!
+  """
+  Updates a deployment trigger.
+  """
+  deploymentTriggerUpdate(
+    id: String!
+    input: DeploymentTriggerUpdateInput!
+  ): DeploymentTrigger!
 
-  """Create services and volumes from docker compose"""
-  dockerComposeImport(environmentId: String!, projectId: String!, skipStagingPatch: Boolean, yaml: String!): DockerComposeImport!
+  """
+  Create services and volumes from docker compose
+  """
+  dockerComposeImport(
+    environmentId: String!
+    projectId: String!
+    skipStagingPatch: Boolean
+    yaml: String!
+  ): DockerComposeImport!
 
-  """Create a new egress gateway association for a service instance"""
-  egressGatewayAssociationCreate(input: EgressGatewayCreateInput!): [EgressGateway!]!
+  """
+  Create a new egress gateway association for a service instance
+  """
+  egressGatewayAssociationCreate(
+    input: EgressGatewayCreateInput!
+  ): [EgressGateway!]!
 
-  """Clear all egress gateway associations for a service instance"""
-  egressGatewayAssociationsClear(input: EgressGatewayServiceTargetInput!): Boolean!
+  """
+  Clear all egress gateway associations for a service instance
+  """
+  egressGatewayAssociationsClear(
+    input: EgressGatewayServiceTargetInput!
+  ): Boolean!
 
   """
   Change the User's account email if there is a valid change email request.
   """
   emailChangeConfirm(nonce: String!): Boolean!
 
-  """Initiate an email change request for a user"""
+  """
+  Initiate an email change request for a user
+  """
   emailChangeInitiate(newEmail: String!): Boolean!
 
-  """Creates a new environment."""
+  """
+  Creates a new environment.
+  """
   environmentCreate(input: EnvironmentCreateInput!): Environment!
 
-  """Deletes an environment."""
+  """
+  Deletes an environment.
+  """
   environmentDelete(id: String!): Boolean!
 
-  """Commit the provided patch to the environment."""
-  environmentPatchCommit(commitMessage: String, environmentId: String!, patch: EnvironmentConfig): String!
+  """
+  Commit the provided patch to the environment.
+  """
+  environmentPatchCommit(
+    commitMessage: String
+    environmentId: String!
+    patch: EnvironmentConfig
+  ): String!
 
-  """Commits the staged changes for a single environment."""
+  """
+  Commits the staged changes for a single environment.
+  """
   environmentPatchCommitStaged(
     commitMessage: String
     environmentId: String!
 
-    """Skip deploys for services affected by this patch."""
+    """
+    Skip deploys for services affected by this patch.
+    """
     skipDeploys: Boolean
   ): String!
 
-  """Renames an environment."""
+  """
+  Renames an environment.
+  """
   environmentRename(id: String!, input: EnvironmentRenameInput!): Environment!
 
-  """Sets the staged patch for a single environment."""
+  """
+  Sets the staged patch for a single environment.
+  """
   environmentStageChanges(
     environmentId: String!
     input: EnvironmentConfig!
 
-    """Merge the input patch into the existing staged patch."""
+    """
+    Merge the input patch into the existing staged patch.
+    """
     merge: Boolean
   ): EnvironmentPatch!
 
-  """Deploys all connected triggers for an environment."""
+  """
+  Deploys all connected triggers for an environment.
+  """
   environmentTriggersDeploy(input: EnvironmentTriggersDeployInput!): Boolean!
 
   """
@@ -1532,19 +1819,29 @@ type Mutation {
   """
   environmentUnskipService(environmentId: String!, serviceId: String!): Boolean!
 
-  """Agree to the fair use policy for the currently authenticated user"""
+  """
+  Agree to the fair use policy for the currently authenticated user
+  """
   fairUseAgree(agree: Boolean!): Boolean!
 
-  """Add a feature flag for a user"""
+  """
+  Add a feature flag for a user
+  """
   featureFlagAdd(input: FeatureFlagToggleInput!): Boolean!
 
-  """Remove a feature flag for a user"""
+  """
+  Remove a feature flag for a user
+  """
   featureFlagRemove(input: FeatureFlagToggleInput!): Boolean!
 
-  """Deploys a GitHub repo"""
+  """
+  Deploys a GitHub repo
+  """
   githubRepoDeploy(input: GitHubRepoDeployInput!): String!
 
-  """Updates a GitHub repo through the linked template"""
+  """
+  Updates a GitHub repo through the linked template
+  """
   githubRepoUpdate(input: GitHubRepoUpdateInput!): Boolean!
 
   """
@@ -1552,142 +1849,267 @@ type Mutation {
   """
   herokuImportVariables(input: HerokuImportVariablesInput!): Int!
 
-  """Create an integration for a project"""
+  """
+  Create an integration for a project
+  """
   integrationCreate(input: IntegrationCreateInput!): Integration!
 
-  """Delete an integration for a project"""
+  """
+  Delete an integration for a project
+  """
   integrationDelete(id: String!): Boolean!
 
-  """Update an integration for a project"""
+  """
+  Update an integration for a project
+  """
   integrationUpdate(id: String!, input: IntegrationUpdateInput!): Integration!
 
-  """Join a project using an invite code"""
+  """
+  Join a project using an invite code
+  """
   inviteCodeUse(code: String!): Project!
 
-  """Creates a new job application."""
-  jobApplicationCreate(input: JobApplicationCreateInput!, resume: Upload!): Boolean!
+  """
+  Creates a new job application.
+  """
+  jobApplicationCreate(
+    input: JobApplicationCreateInput!
+    resume: Upload!
+  ): Boolean!
 
-  """Auth a login session for a user"""
+  """
+  Auth a login session for a user
+  """
   loginSessionAuth(input: LoginSessionAuthInput!): Boolean!
 
-  """Cancel a login session"""
+  """
+  Cancel a login session
+  """
   loginSessionCancel(code: String!): Boolean!
 
-  """Get a token for a login session if it exists"""
+  """
+  Get a token for a login session if it exists
+  """
   loginSessionConsume(code: String!): String
 
-  """Start a CLI login session"""
+  """
+  Start a CLI login session
+  """
   loginSessionCreate: String!
 
-  """Verify if a login session is valid"""
+  """
+  Verify if a login session is valid
+  """
   loginSessionVerify(code: String!): Boolean!
 
-  """Marks notification deliveries as read"""
+  """
+  Marks notification deliveries as read
+  """
   notificationDeliveriesMarkAsRead(deliveryIds: [String!]!): Boolean!
 
-  """Create a new notification rule"""
+  """
+  Create a new notification rule
+  """
   notificationRuleCreate(input: CreateNotificationRuleInput!): NotificationRule!
 
-  """Delete a notification rule"""
+  """
+  Delete a notification rule
+  """
   notificationRuleDelete(id: String!): Boolean!
 
-  """Update a notification rule"""
-  notificationRuleUpdate(id: String!, input: UpdateNotificationRuleInput!): NotificationRule!
+  """
+  Update a notification rule
+  """
+  notificationRuleUpdate(
+    id: String!
+    input: UpdateNotificationRuleInput!
+  ): NotificationRule!
 
-  """Create an observability dashboard"""
-  observabilityDashboardCreate(input: ObservabilityDashboardCreateInput!): Boolean!
+  """
+  Create an observability dashboard
+  """
+  observabilityDashboardCreate(
+    input: ObservabilityDashboardCreateInput!
+  ): Boolean!
 
-  """Reset an observability dashboard to default dashboard items"""
+  """
+  Reset an observability dashboard to default dashboard items
+  """
   observabilityDashboardReset(id: String!): Boolean!
 
-  """Update an observability dashboard"""
-  observabilityDashboardUpdate(id: String!, input: [ObservabilityDashboardUpdateInput!]!): Boolean!
+  """
+  Update an observability dashboard
+  """
+  observabilityDashboardUpdate(
+    id: String!
+    input: [ObservabilityDashboardUpdateInput!]!
+  ): Boolean!
 
-  """Deletes a Passkey"""
+  """
+  Deletes a Passkey
+  """
   passkeyDelete(id: String!): Boolean!
 
-  """Creates a new plugin."""
-  pluginCreate(input: PluginCreateInput!): Plugin! @deprecated(reason: "Plugins are deprecated on Railway. Use database templates instead.")
+  """
+  Creates a new plugin.
+  """
+  pluginCreate(input: PluginCreateInput!): Plugin!
+    @deprecated(
+      reason: "Plugins are deprecated on Railway. Use database templates instead."
+    )
 
-  """Deletes a plugin."""
-  pluginDelete(environmentId: String, id: String!): Boolean! @deprecated(reason: "Plugins are deprecated")
+  """
+  Deletes a plugin.
+  """
+  pluginDelete(environmentId: String, id: String!): Boolean!
+    @deprecated(reason: "Plugins are deprecated")
 
-  """Reset envs and container for a plugin in an environment"""
-  pluginReset(id: String!, input: ResetPluginInput!): Boolean! @deprecated(reason: "Plugins are deprecated")
+  """
+  Reset envs and container for a plugin in an environment
+  """
+  pluginReset(id: String!, input: ResetPluginInput!): Boolean!
+    @deprecated(reason: "Plugins are deprecated")
 
-  """Resets the credentials for a plugin in an environment"""
-  pluginResetCredentials(id: String!, input: ResetPluginCredentialsInput!): String! @deprecated(reason: "Plugins are deprecated")
+  """
+  Resets the credentials for a plugin in an environment
+  """
+  pluginResetCredentials(
+    id: String!
+    input: ResetPluginCredentialsInput!
+  ): String! @deprecated(reason: "Plugins are deprecated")
 
-  """Restarts a plugin."""
-  pluginRestart(id: String!, input: PluginRestartInput!): Plugin! @deprecated(reason: "Plugins are deprecated")
+  """
+  Restarts a plugin.
+  """
+  pluginRestart(id: String!, input: PluginRestartInput!): Plugin!
+    @deprecated(reason: "Plugins are deprecated")
 
-  """Force start a plugin"""
-  pluginStart(id: String!, input: PluginRestartInput!): Boolean! @deprecated(reason: "Plugins are deprecated")
+  """
+  Force start a plugin
+  """
+  pluginStart(id: String!, input: PluginRestartInput!): Boolean!
+    @deprecated(reason: "Plugins are deprecated")
 
-  """Updates an existing plugin."""
-  pluginUpdate(id: String!, input: PluginUpdateInput!): Plugin! @deprecated(reason: "Plugins are deprecated")
+  """
+  Updates an existing plugin.
+  """
+  pluginUpdate(id: String!, input: PluginUpdateInput!): Plugin!
+    @deprecated(reason: "Plugins are deprecated")
 
-  """Update the email preferences for a user"""
+  """
+  Update the email preferences for a user
+  """
   preferencesUpdate(input: PreferencesUpdateData!): Preferences!
 
-  """Create or get a private network."""
-  privateNetworkCreateOrGet(input: PrivateNetworkCreateOrGetInput!): PrivateNetwork!
+  """
+  Create or get a private network.
+  """
+  privateNetworkCreateOrGet(
+    input: PrivateNetworkCreateOrGetInput!
+  ): PrivateNetwork!
 
-  """Create or get a private network endpoint."""
-  privateNetworkEndpointCreateOrGet(input: PrivateNetworkEndpointCreateOrGetInput!): PrivateNetworkEndpoint!
+  """
+  Create or get a private network endpoint.
+  """
+  privateNetworkEndpointCreateOrGet(
+    input: PrivateNetworkEndpointCreateOrGetInput!
+  ): PrivateNetworkEndpoint!
 
-  """Delete a private network endpoint."""
+  """
+  Delete a private network endpoint.
+  """
   privateNetworkEndpointDelete(id: String!): Boolean!
 
-  """Rename a private network endpoint."""
-  privateNetworkEndpointRename(dnsName: String!, id: String!, privateNetworkId: String!): Boolean!
+  """
+  Rename a private network endpoint.
+  """
+  privateNetworkEndpointRename(
+    dnsName: String!
+    id: String!
+    privateNetworkId: String!
+  ): Boolean!
 
-  """Delete all private networks for an environment."""
+  """
+  Delete all private networks for an environment.
+  """
   privateNetworksForEnvironmentDelete(environmentId: String!): Boolean!
 
-  """Claims a project."""
+  """
+  Claims a project.
+  """
   projectClaim(id: String!, workspaceId: String!): Project!
 
-  """Creates a new project."""
+  """
+  Creates a new project.
+  """
   projectCreate(input: ProjectCreateInput!): Project!
 
-  """Deletes a project."""
+  """
+  Deletes a project.
+  """
   projectDelete(id: String!): Boolean!
 
-  """Add a feature flag for a project"""
+  """
+  Add a feature flag for a project
+  """
   projectFeatureFlagAdd(input: ProjectFeatureFlagToggleInput!): Boolean!
 
-  """Remove a feature flag for a project"""
+  """
+  Remove a feature flag for a project
+  """
   projectFeatureFlagRemove(input: ProjectFeatureFlagToggleInput!): Boolean!
 
-  """Accept a project invitation using the invite code"""
+  """
+  Accept a project invitation using the invite code
+  """
   projectInvitationAccept(code: String!): ProjectPermission!
 
-  """Create an invitation for a project"""
-  projectInvitationCreate(id: String!, input: ProjectInvitee!): ProjectInvitation!
+  """
+  Create an invitation for a project
+  """
+  projectInvitationCreate(
+    id: String!
+    input: ProjectInvitee!
+  ): ProjectInvitation!
 
-  """Delete an invitation for a project"""
+  """
+  Delete an invitation for a project
+  """
   projectInvitationDelete(id: String!): Boolean!
 
-  """Resend an invitation for a project"""
+  """
+  Resend an invitation for a project
+  """
   projectInvitationResend(id: String!): ProjectInvitation!
 
-  """Invite a user by email to a project"""
+  """
+  Invite a user by email to a project
+  """
   projectInviteUser(id: String!, input: ProjectInviteUserInput!): Boolean!
 
-  """Leave project as currently authenticated user"""
+  """
+  Leave project as currently authenticated user
+  """
   projectLeave(id: String!): Boolean!
 
-  """Remove user from a project"""
+  """
+  Remove user from a project
+  """
   projectMemberRemove(input: ProjectMemberRemoveInput!): [ProjectMember!]!
 
-  """Change the role for a user within a project"""
+  """
+  Change the role for a user within a project
+  """
   projectMemberUpdate(input: ProjectMemberUpdateInput!): ProjectMember!
 
-  """Deletes a project with a 48 hour grace period."""
+  """
+  Deletes a project with a 48 hour grace period.
+  """
   projectScheduleDelete(id: String!): Boolean!
 
-  """Cancel scheduled deletion of a project"""
+  """
+  Cancel scheduled deletion of a project
+  """
   projectScheduleDeleteCancel(id: String!): Boolean!
 
   """
@@ -1695,46 +2117,77 @@ type Mutation {
   """
   projectScheduleDeleteForce(id: String!): Boolean!
 
-  """Create a token for a project that has access to a specific environment"""
+  """
+  Create a token for a project that has access to a specific environment
+  """
   projectTokenCreate(input: ProjectTokenCreateInput!): String!
 
-  """Delete a project token"""
+  """
+  Delete a project token
+  """
   projectTokenDelete(id: String!): Boolean!
 
-  """Transfer a project to a workspace"""
+  """
+  Transfer a project to a workspace
+  """
   projectTransfer(input: ProjectTransferInput!, projectId: String!): Boolean!
 
-  """Confirm the transfer of project ownership"""
+  """
+  Confirm the transfer of project ownership
+  """
   projectTransferConfirm(input: ProjectTransferConfirmInput!): Boolean!
 
-  """Initiate the transfer of project ownership"""
+  """
+  Initiate the transfer of project ownership
+  """
   projectTransferInitiate(input: ProjectTransferInitiateInput!): Boolean!
 
-  """Transfer a project to a team"""
-  projectTransferToTeam(id: String!, input: ProjectTransferToTeamInput!): Boolean! @deprecated(reason: "Use projectTransfer instead")
+  """
+  Transfer a project to a team
+  """
+  projectTransferToTeam(
+    id: String!
+    input: ProjectTransferToTeamInput!
+  ): Boolean! @deprecated(reason: "Use projectTransfer instead")
 
-  """Updates a project."""
+  """
+  Updates a project.
+  """
   projectUpdate(id: String!, input: ProjectUpdateInput!): Project!
 
-  """Deletes a ProviderAuth."""
+  """
+  Deletes a ProviderAuth.
+  """
   providerAuthRemove(id: String!): Boolean!
 
-  """Generates a new set of recovery codes for the authenticated user."""
+  """
+  Generates a new set of recovery codes for the authenticated user.
+  """
   recoveryCodeGenerate: RecoveryCodes!
 
-  """Validates a recovery code."""
+  """
+  Validates a recovery code.
+  """
   recoveryCodeValidate(input: RecoveryCodeValidateInput!): Boolean!
 
-  """Updates the ReferralInfo for the authenticated user."""
+  """
+  Updates the ReferralInfo for the authenticated user.
+  """
   referralInfoUpdate(input: ReferralInfoUpdateInput!): ReferralInfo!
 
-  """Connect a service to a source"""
+  """
+  Connect a service to a source
+  """
   serviceConnect(id: String!, input: ServiceConnectInput!): Service!
 
-  """Creates a new service."""
+  """
+  Creates a new service.
+  """
   serviceCreate(input: ServiceCreateInput!): Service!
 
-  """Deletes a service."""
+  """
+  Deletes a service.
+  """
   serviceDelete(
     """
     [Experimental] Environment ID. If the environment is a forked environment,
@@ -1745,42 +2198,78 @@ type Mutation {
     id: String!
   ): Boolean!
 
-  """Disconnect a service from a repo"""
+  """
+  Disconnect a service from a repo
+  """
   serviceDisconnect(id: String!): Service!
 
-  """Creates a new service domain."""
+  """
+  Creates a new service domain.
+  """
   serviceDomainCreate(input: ServiceDomainCreateInput!): ServiceDomain!
 
-  """Deletes a service domain."""
+  """
+  Deletes a service domain.
+  """
   serviceDomainDelete(id: String!): Boolean!
 
-  """Updates a service domain."""
+  """
+  Updates a service domain.
+  """
   serviceDomainUpdate(input: ServiceDomainUpdateInput!): Boolean!
 
   """
   Duplicate a service, including its configuration, variables, and volumes.
   """
-  serviceDuplicate(environmentId: String!, serviceId: String!): Service! @deprecated(reason: "This API route is used only by the CLI. We plan to remove it in a future version. Please use the UI to duplicate services.")
+  serviceDuplicate(environmentId: String!, serviceId: String!): Service!
+    @deprecated(
+      reason: "This API route is used only by the CLI. We plan to remove it in a future version. Please use the UI to duplicate services."
+    )
 
-  """Add a feature flag for a service"""
+  """
+  Add a feature flag for a service
+  """
   serviceFeatureFlagAdd(input: ServiceFeatureFlagToggleInput!): Boolean!
 
-  """Remove a feature flag for a service"""
+  """
+  Remove a feature flag for a service
+  """
   serviceFeatureFlagRemove(input: ServiceFeatureFlagToggleInput!): Boolean!
 
-  """Deploy a service instance"""
-  serviceInstanceDeploy(commitSha: String, environmentId: String!, latestCommit: Boolean, serviceId: String!): Boolean!
+  """
+  Deploy a service instance
+  """
+  serviceInstanceDeploy(
+    commitSha: String
+    environmentId: String!
+    latestCommit: Boolean
+    serviceId: String!
+  ): Boolean!
 
-  """Deploy a service instance. Returns a deployment ID"""
-  serviceInstanceDeployV2(commitSha: String, environmentId: String!, serviceId: String!): String!
+  """
+  Deploy a service instance. Returns a deployment ID
+  """
+  serviceInstanceDeployV2(
+    commitSha: String
+    environmentId: String!
+    serviceId: String!
+  ): String!
 
-  """Update the resource limits for a service instance"""
-  serviceInstanceLimitsUpdate(input: ServiceInstanceLimitsUpdateInput!): Boolean!
+  """
+  Update the resource limits for a service instance
+  """
+  serviceInstanceLimitsUpdate(
+    input: ServiceInstanceLimitsUpdateInput!
+  ): Boolean!
 
-  """Redeploy a service instance"""
+  """
+  Redeploy a service instance
+  """
   serviceInstanceRedeploy(environmentId: String!, serviceId: String!): Boolean!
 
-  """Update a service instance"""
+  """
+  Update a service instance
+  """
   serviceInstanceUpdate(
     """
     [Experimental] Environment ID. If the environment is a fork, the service
@@ -1792,46 +2281,78 @@ type Mutation {
     serviceId: String!
   ): Boolean!
 
-  """Remove the upstream URL from all service instances for this service"""
+  """
+  Remove the upstream URL from all service instances for this service
+  """
   serviceRemoveUpstreamUrl(id: String!): Service!
 
-  """Updates a service."""
+  """
+  Updates a service.
+  """
   serviceUpdate(id: String!, input: ServiceUpdateInput!): Service!
 
-  """Deletes a session."""
+  """
+  Deletes a session.
+  """
   sessionDelete(id: String!): Boolean!
 
-  """Configure a shared variable."""
+  """
+  Configure a shared variable.
+  """
   sharedVariableConfigure(input: SharedVariableConfigureInput!): Variable!
 
-  """Creates a new SSH public key for the authenticated user."""
+  """
+  Creates a new SSH public key for the authenticated user.
+  """
   sshPublicKeyCreate(input: SshPublicKeyCreateInput!): SshPublicKey!
 
-  """Deletes an SSH public key."""
+  """
+  Deletes an SSH public key.
+  """
   sshPublicKeyDelete(id: String!): Boolean!
 
-  """Creates a new TCP proxy for a service instance."""
-  tcpProxyCreate(input: TCPProxyCreateInput!): TCPProxy! @deprecated(reason: "Use staged changes and apply them. Creating a TCP proxy with this endpoint requires you to redeploy the service for it to be active.")
+  """
+  Creates a new TCP proxy for a service instance.
+  """
+  tcpProxyCreate(input: TCPProxyCreateInput!): TCPProxy!
+    @deprecated(
+      reason: "Use staged changes and apply them. Creating a TCP proxy with this endpoint requires you to redeploy the service for it to be active."
+    )
 
-  """Deletes a TCP proxy by id"""
+  """
+  Deletes a TCP proxy by id
+  """
   tcpProxyDelete(id: String!): Boolean!
 
-  """Duplicates an existing template"""
+  """
+  Duplicates an existing template
+  """
   templateClone(input: TemplateCloneInput!): Template!
 
-  """Deletes a template."""
+  """
+  Deletes a template.
+  """
   templateDelete(id: String!, input: TemplateDeleteInput!): Boolean!
 
-  """Deploys a template."""
-  templateDeploy(input: TemplateDeployInput!): TemplateDeployPayload! @deprecated(reason: "Deprecated in favor of templateDeployV2")
+  """
+  Deploys a template.
+  """
+  templateDeploy(input: TemplateDeployInput!): TemplateDeployPayload!
+    @deprecated(reason: "Deprecated in favor of templateDeployV2")
 
-  """Deploys a template using the serialized template config"""
+  """
+  Deploys a template using the serialized template config
+  """
   templateDeployV2(input: TemplateDeployV2Input!): TemplateDeployPayload!
 
-  """Generate a template for a project"""
+  """
+  Generate a template for a project
+  """
   templateGenerate(input: TemplateGenerateInput!): Template!
 
-  """Publishes a template."""
+  """
+  Publishes a template.
+  """
   templatePublish(id: String!, input: TemplatePublishInput!): Template!
 
   """
@@ -1839,119 +2360,193 @@ type Mutation {
   """
   templateServiceSourceEject(input: TemplateServiceSourceEjectInput!): Boolean!
 
-  """Unpublishes a template."""
+  """
+  Unpublishes a template.
+  """
   templateUnpublish(id: String!): Boolean!
 
-  """Create a new trusted domain for this workspace"""
+  """
+  Create a new trusted domain for this workspace
+  """
   trustedDomainCreate(input: WorkspaceTrustedDomainCreateInput!): TrustedDomain!
 
-  """Delete a trusted domain"""
+  """
+  Delete a trusted domain
+  """
   trustedDomainDelete(id: String!): Boolean!
 
-  """Retrigger verification for a failed trusted domain"""
+  """
+  Retrigger verification for a failed trusted domain
+  """
   trustedDomainRetriggerVerification(id: String!): TrustedDomain
 
-  """Setup 2FA authorization for authenticated user."""
+  """
+  Setup 2FA authorization for authenticated user.
+  """
   twoFactorInfoCreate(input: TwoFactorInfoCreateInput!): RecoveryCodes!
 
-  """Deletes the TwoFactorInfo for the authenticated user."""
+  """
+  Deletes the TwoFactorInfo for the authenticated user.
+  """
   twoFactorInfoDelete: Boolean!
 
-  """Generates the 2FA app secret for the authenticated user."""
+  """
+  Generates the 2FA app secret for the authenticated user.
+  """
   twoFactorInfoSecret: TwoFactorInfoSecret!
 
-  """Validates the token for a 2FA action or for a login request."""
+  """
+  Validates the token for a 2FA action or for a login request.
+  """
   twoFactorInfoValidate(input: TwoFactorInfoValidateInput!): Boolean!
 
-  """Generate a Slack channel for a workspace"""
+  """
+  Generate a Slack channel for a workspace
+  """
   upsertSlackChannel(workspaceId: String!): Boolean!
 
-  """Remove the usage limit for a customer"""
+  """
+  Remove the usage limit for a customer
+  """
   usageLimitRemove(input: UsageLimitRemoveInput!): Boolean!
 
-  """Set the usage limit for a customer"""
+  """
+  Set the usage limit for a customer
+  """
   usageLimitSet(input: UsageLimitSetInput!): Boolean!
 
-  """Unsubscribe from the Beta program."""
+  """
+  Unsubscribe from the Beta program.
+  """
   userBetaLeave: Boolean!
 
-  """Delete the currently authenticated user"""
+  """
+  Delete the currently authenticated user
+  """
   userDelete: Boolean!
 
-  """Disconnect your Railway account from Discord."""
+  """
+  Disconnect your Railway account from Discord.
+  """
   userDiscordDisconnect: Boolean!
 
-  """Remove a flag on the user."""
+  """
+  Remove a flag on the user.
+  """
   userFlagsRemove(input: UserFlagsRemoveInput!): Boolean!
 
-  """Set flags on the authenticated user."""
+  """
+  Set flags on the authenticated user.
+  """
   userFlagsSet(input: UserFlagsSetInput!): Boolean!
 
-  """Updates the profile for the authenticated user"""
+  """
+  Updates the profile for the authenticated user
+  """
   userProfileUpdate(input: UserProfileUpdateInput!): Boolean!
 
-  """Update date of TermsAgreedOn"""
+  """
+  Update date of TermsAgreedOn
+  """
   userTermsUpdate: User
 
-  """Upserts a collection of variables."""
+  """
+  Upserts a collection of variables.
+  """
   variableCollectionUpsert(input: VariableCollectionUpsertInput!): Boolean!
 
-  """Deletes a variable."""
+  """
+  Deletes a variable.
+  """
   variableDelete(input: VariableDeleteInput!): Boolean!
 
-  """Upserts a variable."""
+  """
+  Upserts a variable.
+  """
   variableUpsert(input: VariableUpsertInput!): Boolean!
 
-  """Create a persistent volume in a project"""
+  """
+  Create a persistent volume in a project
+  """
   volumeCreate(input: VolumeCreateInput!): Volume!
 
-  """Delete a persistent volume in a project"""
+  """
+  Delete a persistent volume in a project
+  """
   volumeDelete(volumeId: String!): Boolean!
 
-  """Create backup of a volume instance"""
+  """
+  Create backup of a volume instance
+  """
   volumeInstanceBackupCreate(
     """
     Optional name/label for the backup. Defaults to 'Manual' if not provided.
     """
     name: String
 
-    """The id of the volume instance to create a backup of"""
+    """
+    The id of the volume instance to create a backup of
+    """
     volumeInstanceId: String!
   ): WorkflowId!
 
-  """Deletes volume instance backup"""
+  """
+  Deletes volume instance backup
+  """
   volumeInstanceBackupDelete(
-    """The volume instance's backup id"""
+    """
+    The volume instance's backup id
+    """
     volumeInstanceBackupId: String!
 
-    """The volume instance's id"""
+    """
+    The volume instance's id
+    """
     volumeInstanceId: String!
   ): WorkflowId!
 
-  """Removes backup expiration date"""
+  """
+  Removes backup expiration date
+  """
   volumeInstanceBackupLock(
-    """The id of the backup to lock"""
+    """
+    The id of the backup to lock
+    """
     volumeInstanceBackupId: String!
 
-    """The id of the volume instance to be restored from"""
+    """
+    The id of the volume instance to be restored from
+    """
     volumeInstanceId: String!
   ): Boolean!
 
-  """Restore a volume instance from a backup"""
+  """
+  Restore a volume instance from a backup
+  """
   volumeInstanceBackupRestore(
-    """The id of the backup to be restored from"""
+    """
+    The id of the backup to be restored from
+    """
     volumeInstanceBackupId: String!
 
-    """The id of the volume instance to be restored from"""
+    """
+    The id of the volume instance to be restored from
+    """
     volumeInstanceId: String!
   ): WorkflowId!
 
-  """Manage schedule for backups of a volume instance"""
+  """
+  Manage schedule for backups of a volume instance
+  """
   volumeInstanceBackupScheduleUpdate(
-    """The frequency/retention of the backups"""
+    """
+    The frequency/retention of the backups
+    """
     kinds: [VolumeInstanceBackupScheduleKind!]!
 
-    """The id of the volume instance to create a backup of"""
+    """
+    The id of the volume instance to create a backup of
+    """
     volumeInstanceId: String!
   ): Boolean!
 
@@ -1965,11 +2560,15 @@ type Mutation {
     environmentId: String
     input: VolumeInstanceUpdateInput!
 
-    """The id of the volume to update"""
+    """
+    The id of the volume to update
+    """
     volumeId: String!
   ): Boolean!
 
-  """Update a persistent volume in a project"""
+  """
+  Update a persistent volume in a project
+  """
   volumeUpdate(input: VolumeUpdateInput!, volumeId: String!): Volume!
 
   """
@@ -1977,35 +2576,67 @@ type Mutation {
   """
   webhookTest(payload: String!, url: String!): Int!
 
-  """Delete a workspace and all data associated with it"""
+  """
+  Delete a workspace and all data associated with it
+  """
   workspaceDelete(id: String!): Boolean!
 
-  """Get an invite code for a workspace and role"""
-  workspaceInviteCodeCreate(input: WorkspaceInviteCodeCreateInput!, workspaceId: String!): String!
+  """
+  Get an invite code for a workspace and role
+  """
+  workspaceInviteCodeCreate(
+    input: WorkspaceInviteCodeCreateInput!
+    workspaceId: String!
+  ): String!
 
-  """Use an invite code to join a workspace"""
+  """
+  Use an invite code to join a workspace
+  """
   workspaceInviteCodeUse(code: String!): Workspace!
 
-  """Leave a workspace"""
+  """
+  Leave a workspace
+  """
   workspaceLeave(id: String!): Boolean!
 
-  """Changes a user workspace permissions."""
+  """
+  Changes a user workspace permissions.
+  """
   workspacePermissionChange(input: WorkspacePermissionChangeInput!): Boolean!
 
-  """Enable or disable 2FA enforcement for a workspace"""
-  workspaceTwoFactorEnforcementUpdate(enabled: Boolean!, workspaceId: String!): Boolean!
+  """
+  Enable or disable 2FA enforcement for a workspace
+  """
+  workspaceTwoFactorEnforcementUpdate(
+    enabled: Boolean!
+    workspaceId: String!
+  ): Boolean!
 
-  """Update a workspace by id"""
+  """
+  Update a workspace by id
+  """
   workspaceUpdate(id: String!, input: WorkspaceUpdateInput!): Boolean!
 
-  """Generate a Slack channel for a workspace"""
+  """
+  Generate a Slack channel for a workspace
+  """
   workspaceUpsertSlackChannel(id: String!): Boolean!
 
-  """Invite a user by email to a workspace"""
-  workspaceUserInvite(input: WorkspaceUserInviteInput!, workspaceId: String!): Boolean!
+  """
+  Invite a user by email to a workspace
+  """
+  workspaceUserInvite(
+    input: WorkspaceUserInviteInput!
+    workspaceId: String!
+  ): Boolean!
 
-  """Remove a user from a workspace"""
-  workspaceUserRemove(input: WorkspaceUserRemoveInput!, workspaceId: String!): Boolean!
+  """
+  Remove a user from a workspace
+  """
+  workspaceUserRemove(
+    input: WorkspaceUserRemoveInput!
+    workspaceId: String!
+  ): Boolean!
 }
 
 interface Node {
@@ -2064,7 +2695,9 @@ enum NotificationDeliveryType {
   WEBHOOK
 }
 
-union NotificationDeliveryUpdate = NotificationDeliveryCreated | NotificationDeliveryResolved
+union NotificationDeliveryUpdate =
+  | NotificationDeliveryCreated
+  | NotificationDeliveryResolved
 
 type NotificationInstance implements Node {
   createdAt: DateTime!
@@ -2131,7 +2764,9 @@ type ObservabilityDashboardAlert implements Node {
 input ObservabilityDashboardCreateInput {
   environmentId: String!
 
-  """If no items are provided, a default dashboard will be created."""
+  """
+  If no items are provided, a default dashboard will be created.
+  """
   items: [ObservabilityDashboardUpdateInput!]
 }
 
@@ -2180,7 +2815,10 @@ enum ObservabilityDashboardItemType {
 }
 
 type ObservabilityDashboardMonitor implements Node {
-  alerts(endDate: DateTime, startDate: DateTime): [ObservabilityDashboardAlert!]!
+  alerts(
+    endDate: DateTime
+    startDate: DateTime
+  ): [ObservabilityDashboardAlert!]!
   config: ObservabilityDashboardMonitorConfig!
   createdAt: DateTime!
   id: ID!
@@ -2295,7 +2933,12 @@ type PlatformStatus {
 }
 
 type Plugin implements Node {
-  containers(after: String, before: String, first: Int, last: Int): PluginContainersConnection!
+  containers(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): PluginContainersConnection!
   createdAt: DateTime!
   deletedAt: DateTime
   deprecatedAt: DateTime
@@ -2306,7 +2949,12 @@ type Plugin implements Node {
   name: PluginType!
   project: Project!
   status: PluginStatus!
-  variables(after: String, before: String, first: Int, last: Int): PluginVariablesConnection!
+  variables(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): PluginVariablesConnection!
 }
 
 type PluginContainersConnection {
@@ -2437,32 +3085,85 @@ type Project implements Node {
   baseEnvironment: Environment
   baseEnvironmentId: String
   botPrEnvironments: Boolean!
-  buckets(after: String, before: String, first: Int, last: Int): ProjectBucketsConnection!
+  buckets(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): ProjectBucketsConnection!
   createdAt: DateTime!
   deletedAt: DateTime
-  deploymentTriggers(after: String, before: String, first: Int, last: Int): ProjectDeploymentTriggersConnection! @deprecated(reason: "Use environment.deploymentTriggers for properly scoped access control")
-  deployments(after: String, before: String, first: Int, last: Int): ProjectDeploymentsConnection! @deprecated(reason: "Use environment.deployments for properly scoped access control")
+  deploymentTriggers(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): ProjectDeploymentTriggersConnection!
+    @deprecated(
+      reason: "Use environment.deploymentTriggers for properly scoped access control"
+    )
+  deployments(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): ProjectDeploymentsConnection!
+    @deprecated(
+      reason: "Use environment.deployments for properly scoped access control"
+    )
   description: String
-  environments(after: String, before: String, first: Int, isEphemeral: Boolean, last: Int, sort: SortOrder): ProjectEnvironmentsConnection!
+  environments(
+    after: String
+    before: String
+    first: Int
+    isEphemeral: Boolean
+    last: Int
+    sort: SortOrder
+  ): ProjectEnvironmentsConnection!
   expiredAt: DateTime
   featureFlags: [ActiveProjectFeatureFlag!]!
   focusedPrEnvironments: Boolean!
-  groups(after: String, before: String, first: Int, last: Int): ProjectGroupsConnection!
+  groups(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): ProjectGroupsConnection!
   id: ID!
   isPublic: Boolean!
   isTempProject: Boolean!
   members: [ProjectMember!]!
   name: String!
-  plugins(after: String, before: String, first: Int, last: Int): ProjectPluginsConnection! @deprecated(reason: "Plugins have been removed")
+  plugins(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): ProjectPluginsConnection! @deprecated(reason: "Plugins have been removed")
   prDeploys: Boolean!
-  projectPermissions(after: String, before: String, first: Int, last: Int): ProjectProjectPermissionsConnection!
-  services(after: String, before: String, first: Int, last: Int): ProjectServicesConnection!
+  projectPermissions(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): ProjectProjectPermissionsConnection!
+  services(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): ProjectServicesConnection!
   subscriptionPlanLimit: SubscriptionPlanLimit!
   subscriptionType: SubscriptionPlanType!
   team: Team @deprecated(reason: "Use workspace")
   teamId: String @deprecated(reason: "Use workspaceId")
   updatedAt: DateTime!
-  volumes(after: String, before: String, first: Int, last: Int): ProjectVolumesConnection!
+  volumes(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): ProjectVolumesConnection!
   workspace: Workspace
   workspaceId: String
 }
@@ -2478,15 +3179,21 @@ type ProjectBucketsConnectionEdge {
 }
 
 type ProjectComplianceInfo {
-  """Permissions for each project member"""
+  """
+  Permissions for each project member
+  """
   memberPermissions: [ProjectMemberPermissionsInfo!]!
   projectId: String!
   projectName: String!
 
-  """Backup schedules for database services"""
+  """
+  Backup schedules for database services
+  """
   serviceBackups: [ServiceBackupInfo!]!
 
-  """2FA status for each project member"""
+  """
+  2FA status for each project member
+  """
   twoFactorMembers: [ProjectMemberTwoFactorInfo!]!
   workspaceId: String!
 }
@@ -2598,7 +3305,9 @@ input ProjectMemberRemoveInput {
 type ProjectMemberTwoFactorInfo {
   email: String!
 
-  """List of enabled 2FA methods (AUTHENTICATOR, PASSKEY)"""
+  """
+  List of enabled 2FA methods (AUTHENTICATOR, PASSKEY)
+  """
   enabledMethods: [TwoFactorMethodCompliance!]!
   name: String
   twoFactorAuthEnabled: Boolean!
@@ -2700,7 +3409,9 @@ input ProjectTransferToTeamInput {
 input ProjectUpdateInput {
   baseEnvironmentId: String
 
-  """Enable/disable pull request environments for PRs created by bots"""
+  """
+  Enable/disable pull request environments for PRs created by bots
+  """
   botPrEnvironments: Boolean
   description: String
 
@@ -2736,7 +3447,9 @@ type ProjectVolumesConnectionEdge {
 type ProjectWorkspaceMember {
   email: String!
 
-  """List of enabled 2FA methods (AUTHENTICATOR, PASSKEY)"""
+  """
+  List of enabled 2FA methods (AUTHENTICATOR, PASSKEY)
+  """
   enabledMethods: [TwoFactorMethodProjectWorkspace!]!
   name: String
   twoFactorAuthEnabled: Boolean!
@@ -2781,53 +3494,103 @@ type PublicStats {
 }
 
 type Query {
-  """Get all volume instances for a given volume"""
+  """
+  Get all volume instances for a given volume
+  """
   adminVolumeInstancesForVolume(volumeId: String!): [VolumeInstance!]!
 
-  """Returns the platform feature flags enabled for the current user"""
+  """
+  Returns the platform feature flags enabled for the current user
+  """
   allPlatformFeatureFlags: [PlatformFeatureFlagStatus!]!
 
-  """Introspect the current API token and its accessible workspaces."""
+  """
+  Introspect the current API token and its accessible workspaces.
+  """
   apiToken: ApiTokenContext!
 
-  """Gets all API tokens for the authenticated user."""
-  apiTokens(after: String, before: String, first: Int, last: Int): QueryApiTokensConnection!
+  """
+  Gets all API tokens for the authenticated user.
+  """
+  apiTokens(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): QueryApiTokensConnection!
 
-  """Get an audit log by ID"""
+  """
+  Get an audit log by ID
+  """
   auditLog(
-    """The ID of the audit log entry"""
+    """
+    The ID of the audit log entry
+    """
     id: String!
 
-    """The ID of the workspace"""
+    """
+    The ID of the workspace
+    """
     workspaceId: String!
   ): AuditLog!
 
-  """Get a list of all audit log event types and their description"""
+  """
+  Get a list of all audit log event types and their description
+  """
   auditLogEventTypeInfo: [AuditLogEventTypeInfo!]!
 
-  """Gets audit logs for a workspace."""
-  auditLogs(after: String, before: String, filter: AuditLogFilterInput, first: Int, last: Int, sort: SortOrder, workspaceId: String!): QueryAuditLogsConnection!
+  """
+  Gets audit logs for a workspace.
+  """
+  auditLogs(
+    after: String
+    before: String
+    filter: AuditLogFilterInput
+    first: Int
+    last: Int
+    sort: SortOrder
+    workspaceId: String!
+  ): QueryAuditLogsConnection!
 
-  """Get the S3-compatible credentials for a bucket"""
-  bucketInstanceDetails(bucketId: String!, environmentId: String!): BucketInstanceDetails
+  """
+  Get the S3-compatible credentials for a bucket
+  """
+  bucketInstanceDetails(
+    bucketId: String!
+    environmentId: String!
+  ): BucketInstanceDetails
 
-  """Get the S3-compatible credentials for a bucket"""
-  bucketS3Credentials(bucketId: String!, environmentId: String!, projectId: String!): [BucketS3CompatibleCredentials!]!
+  """
+  Get the S3-compatible credentials for a bucket
+  """
+  bucketS3Credentials(
+    bucketId: String!
+    environmentId: String!
+    projectId: String!
+  ): [BucketS3CompatibleCredentials!]!
 
-  """Fetch logs for a build"""
+  """
+  Fetch logs for a build
+  """
   buildLogs(
     deploymentId: String!
     endDate: DateTime
 
-    """Filter logs by a string. Providing an empty value will match all logs."""
+    """
+    Filter logs by a string. Providing an empty value will match all logs.
+    """
     filter: String
 
-    """Limit the number of logs returned (defaults 100, max 5000)"""
+    """
+    Limit the number of logs returned (defaults 100, max 5000)
+    """
     limit: Int
     startDate: DateTime
   ): [Log!]!
 
-  """Gets the image URL for a Notion image block"""
+  """
+  Gets the image URL for a Notion image block
+  """
   changelogBlockImage(id: String!): String!
 
   """
@@ -2835,90 +3598,186 @@ type Query {
   """
   complianceAgreements(workspaceId: String!): ComplianceAgreementsInfo!
 
-  """Fetch details for a custom domain"""
+  """
+  Fetch details for a custom domain
+  """
   customDomain(id: String!, projectId: String!): CustomDomain!
 
-  """Checks if a custom domain is available."""
+  """
+  Checks if a custom domain is available.
+  """
   customDomainAvailable(domain: String!): DomainAvailable!
 
-  """Find a single deployment"""
+  """
+  Find a single deployment
+  """
   deployment(id: String!): Deployment!
 
-  """Get the deployment events for a deployment"""
-  deploymentEvents(after: String, before: String, first: Int, id: String!, last: Int): QueryDeploymentEventsConnection!
+  """
+  Get the deployment events for a deployment
+  """
+  deploymentEvents(
+    after: String
+    before: String
+    first: Int
+    id: String!
+    last: Int
+  ): QueryDeploymentEventsConnection!
 
-  """Get the deployment instance executions for a deployment."""
-  deploymentInstanceExecutions(after: String, before: String, first: Int, input: DeploymentInstanceExecutionListInput!, last: Int): QueryDeploymentInstanceExecutionsConnection!
+  """
+  Get the deployment instance executions for a deployment.
+  """
+  deploymentInstanceExecutions(
+    after: String
+    before: String
+    first: Int
+    input: DeploymentInstanceExecutionListInput!
+    last: Int
+  ): QueryDeploymentInstanceExecutionsConnection!
 
-  """Fetch logs for a deployment"""
+  """
+  Fetch logs for a deployment
+  """
   deploymentLogs(
     deploymentId: String!
     endDate: DateTime
 
-    """Filter logs by a string. Providing an empty value will match all logs."""
+    """
+    Filter logs by a string. Providing an empty value will match all logs.
+    """
     filter: String
 
-    """Limit the number of logs returned (defaults 100, max 5000)"""
+    """
+    Limit the number of logs returned (defaults 100, max 5000)
+    """
     limit: Int
     startDate: DateTime
   ): [Log!]!
 
-  """Find a single DeploymentSnapshot"""
+  """
+  Find a single DeploymentSnapshot
+  """
   deploymentSnapshot(deploymentId: String!): DeploymentSnapshot
 
-  """All deployment triggers."""
-  deploymentTriggers(after: String, before: String, environmentId: String!, first: Int, last: Int, projectId: String!, serviceId: String!): QueryDeploymentTriggersConnection!
+  """
+  All deployment triggers.
+  """
+  deploymentTriggers(
+    after: String
+    before: String
+    environmentId: String!
+    first: Int
+    last: Int
+    projectId: String!
+    serviceId: String!
+  ): QueryDeploymentTriggersConnection!
 
-  """Get all deployments"""
-  deployments(after: String, before: String, first: Int, input: DeploymentListInput!, last: Int): QueryDeploymentsConnection!
+  """
+  Get all deployments
+  """
+  deployments(
+    after: String
+    before: String
+    first: Int
+    input: DeploymentListInput!
+    last: Int
+  ): QueryDeploymentsConnection!
 
-  """Domain with status"""
-  domainStatus(id: String!, projectId: String!): DomainWithStatus! @deprecated(reason: "Use the `status` field within the `domain` query instead")
+  """
+  Domain with status
+  """
+  domainStatus(id: String!, projectId: String!): DomainWithStatus!
+    @deprecated(
+      reason: "Use the `status` field within the `domain` query instead"
+    )
 
-  """All domains for a service instance"""
-  domains(environmentId: String!, projectId: String!, serviceId: String!): AllDomains!
+  """
+  All domains for a service instance
+  """
+  domains(
+    environmentId: String!
+    projectId: String!
+    serviceId: String!
+  ): AllDomains!
 
-  """All egress gateways assigned to a service instance"""
+  """
+  All egress gateways assigned to a service instance
+  """
   egressGateways(environmentId: String!, serviceId: String!): [EgressGateway!]!
 
-  """Find a single environment"""
+  """
+  Find a single environment
+  """
   environment(id: String!, projectId: String): Environment!
 
   """
   Fetch logs for a project environment. Build logs are excluded unless a snapshot ID is explicitly provided in the filter
   """
   environmentLogs(
-    """Latest date to look for logs after the anchor"""
+    """
+    Latest date to look for logs after the anchor
+    """
     afterDate: String
 
-    """Limit the number of logs returned after the anchor"""
+    """
+    Limit the number of logs returned after the anchor
+    """
     afterLimit: Int
 
-    """Target date time to look for logs"""
+    """
+    Target date time to look for logs
+    """
     anchorDate: String
 
-    """Oldest date to look for logs before the anchor"""
+    """
+    Oldest date to look for logs before the anchor
+    """
     beforeDate: String
 
-    """Limit the number of logs returned before the anchor"""
+    """
+    Limit the number of logs returned before the anchor
+    """
     beforeLimit: Int
     environmentId: String!
 
-    """Filter logs using a query syntax"""
+    """
+    Filter logs using a query syntax
+    """
     filter: String
   ): [Log!]!
 
-  """Get a single environment patch by ID"""
+  """
+  Get a single environment patch by ID
+  """
   environmentPatch(id: String!): EnvironmentPatch!
 
-  """Get the patches for an environment"""
-  environmentPatches(after: String, before: String, environmentId: String!, first: Int, last: Int): QueryEnvironmentPatchesConnection!
+  """
+  Get the patches for an environment
+  """
+  environmentPatches(
+    after: String
+    before: String
+    environmentId: String!
+    first: Int
+    last: Int
+  ): QueryEnvironmentPatchesConnection!
 
-  """Get the latest staged commit for a single environment."""
+  """
+  Get the latest staged commit for a single environment.
+  """
   environmentStagedChanges(environmentId: String!): EnvironmentPatch!
 
-  """Gets all environments for a project."""
-  environments(after: String, before: String, first: Int, isEphemeral: Boolean, last: Int, projectId: String!): QueryEnvironmentsConnection!
+  """
+  Gets all environments for a project.
+  """
+  environments(
+    after: String
+    before: String
+    first: Int
+    isEphemeral: Boolean
+    last: Int
+    projectId: String!
+  ): QueryEnvironmentsConnection!
 
   """
   Get the estimated total cost of the project at the end of the current billing
@@ -2926,37 +3785,61 @@ type Query {
   of the project owner is returned.
   """
   estimatedUsage(
-    """Whether to include deleted projects in estimations."""
+    """
+    Whether to include deleted projects in estimations.
+    """
     includeDeleted: Boolean
     measurements: [MetricMeasurement!]!
     projectId: String
     workspaceId: String
   ): [EstimatedUsage!]!
 
-  """Gets the events for a project."""
-  events(after: String, before: String, environmentId: String, filter: EventFilterInput, first: Int, last: Int, projectId: String!): QueryEventsConnection!
+  """
+  Gets the events for a project.
+  """
+  events(
+    after: String
+    before: String
+    environmentId: String
+    filter: EventFilterInput
+    first: Int
+    last: Int
+    projectId: String!
+  ): QueryEventsConnection!
 
   """
   Get the workspaces the user doesn't belong to, but needs access (like when invited to a project)
   """
   externalWorkspaces(projectId: String): [ExternalWorkspace!]!
 
-  """Get information about a specific function runtime"""
+  """
+  Get information about a specific function runtime
+  """
   functionRuntime(name: FunctionRuntimeName!): FunctionRuntime!
 
-  """List available function runtimes"""
+  """
+  List available function runtimes
+  """
   functionRuntimes: [FunctionRuntime!]!
 
-  """Checks if user has access to GitHub repository"""
+  """
+  Checks if user has access to GitHub repository
+  """
   gitHubRepoAccessAvailable(fullRepoName: String!): GitHubAccess!
 
-  """Gets SSH public keys from the authenticated user's GitHub account."""
+  """
+  Gets SSH public keys from the authenticated user's GitHub account.
+  """
   gitHubSshKeys: [GitHubSshKey!]!
 
-  """Check if a repo name is available"""
+  """
+  Check if a repo name is available
+  """
   githubIsRepoNameAvailable(fullRepoName: String!): Boolean!
 
-  """Checks if user has access to GitHub repository"""
+  """
+  Checks if user has access to GitHub repository
+  """
   githubRepo(fullRepoName: String!): GitHubRepoWithoutInstallation!
 
   """
@@ -2964,58 +3847,103 @@ type Query {
   """
   githubRepoBranches(owner: String!, repo: String!): [GitHubBranch!]!
 
-  """Get a list of repos for a user that Railway has access to"""
+  """
+  Get a list of repos for a user that Railway has access to
+  """
   githubRepos: [GitHubRepo!]!
 
-  """Get a list of scopes the user has installed the installation to"""
+  """
+  Get a list of scopes the user has installed the installation to
+  """
   githubWritableScopes: [String!]!
 
-  """Get the Herokus apps for the current user"""
+  """
+  Get the Herokus apps for the current user
+  """
   herokuApps: [HerokuApp!]!
 
-  """Fetch HTTP logs for a deployment"""
+  """
+  Fetch HTTP logs for a deployment
+  """
   httpLogs(
-    """Latest date to look for logs after the anchor"""
+    """
+    Latest date to look for logs after the anchor
+    """
     afterDate: String
 
-    """Limit the number of logs returned after the anchor"""
+    """
+    Limit the number of logs returned after the anchor
+    """
     afterLimit: Int
 
-    """Target date time to look for logs"""
+    """
+    Target date time to look for logs
+    """
     anchorDate: String
 
-    """Oldest date to look for logs before the anchor"""
+    """
+    Oldest date to look for logs before the anchor
+    """
     beforeDate: String
 
-    """Limit the number of logs returned before the anchor"""
+    """
+    Limit the number of logs returned before the anchor
+    """
     beforeLimit: Int
     deploymentId: String!
     endDate: String
 
-    """Filter logs using a query syntax"""
+    """
+    Filter logs using a query syntax
+    """
     filter: String
 
-    """Limit the number of logs returned (defaults 100, max 5000)"""
+    """
+    Limit the number of logs returned (defaults 100, max 5000)
+    """
     limit: Int
     startDate: String
   ): [HttpLog!]!
 
-  """Get an integration auth by provider providerId"""
+  """
+  Get an integration auth by provider providerId
+  """
   integrationAuth(provider: String!, providerId: String!): IntegrationAuth!
 
-  """Get all integration auths for a user"""
-  integrationAuths(after: String, before: String, first: Int, last: Int): QueryIntegrationAuthsConnection!
+  """
+  Get all integration auths for a user
+  """
+  integrationAuths(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): QueryIntegrationAuthsConnection!
 
-  """Get all integrations for a project"""
-  integrations(after: String, before: String, first: Int, last: Int, projectId: String!): QueryIntegrationsConnection!
+  """
+  Get all integrations for a project
+  """
+  integrations(
+    after: String
+    before: String
+    first: Int
+    last: Int
+    projectId: String!
+  ): QueryIntegrationsConnection!
 
-  """Get an invite code by the code"""
+  """
+  Get an invite code by the code
+  """
   inviteCode(code: String!): InviteCode!
 
-  """Gets the authenticated user."""
+  """
+  Gets the authenticated user.
+  """
   me: User!
 
-  """Get metrics for a project, environment, and service"""
+  """
+  Get metrics for a project, environment, and service
+  """
   metrics(
     """
     The averaging window when computing CPU usage. By default, it is the same as the `sampleRateSeconds`.
@@ -3033,7 +3961,9 @@ type Query {
     """
     groupBy: [MetricTag!]
 
-    """Whether or not to include deleted projects in the results"""
+    """
+    Whether or not to include deleted projects in the results
+    """
     includeDeleted: Boolean
     measurements: [MetricMeasurement!]!
     projectId: String
@@ -3045,58 +3975,116 @@ type Query {
     sampleRateSeconds: Int
     serviceId: String
 
-    """The start of the period to get metrics for."""
+    """
+    The start of the period to get metrics for.
+    """
     startDate: DateTime!
     volumeId: String
     volumeInstanceExternalId: String
     workspaceId: String
   ): [MetricsResult!]!
 
-  """Gets notification deliveries for the authenticated user"""
-  notificationDeliveries(after: String, before: String, filter: NotificationDeliveryFilterInput, first: Int, last: Int): QueryNotificationDeliveriesConnection!
+  """
+  Gets notification deliveries for the authenticated user
+  """
+  notificationDeliveries(
+    after: String
+    before: String
+    filter: NotificationDeliveryFilterInput
+    first: Int
+    last: Int
+  ): QueryNotificationDeliveriesConnection!
 
-  """Get all notification rules for a workspace and project"""
-  notificationRules(projectId: String!, workspaceId: String!): [NotificationRule!]!
+  """
+  Get all notification rules for a workspace and project
+  """
+  notificationRules(
+    projectId: String!
+    workspaceId: String!
+  ): [NotificationRule!]!
 
-  """Get all observability dashboards for an environment"""
-  observabilityDashboards(after: String, before: String, environmentId: String!, first: Int, last: Int): QueryObservabilityDashboardsConnection!
+  """
+  Get all observability dashboards for an environment
+  """
+  observabilityDashboards(
+    after: String
+    before: String
+    environmentId: String!
+    first: Int
+    last: Int
+  ): QueryObservabilityDashboardsConnection!
 
-  """Gets all passkeys for the authenticated user"""
-  passkeys(after: String, before: String, first: Int, last: Int): QueryPasskeysConnection!
+  """
+  Gets all passkeys for the authenticated user
+  """
+  passkeys(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): QueryPasskeysConnection!
 
-  """Get the current status of the platform"""
+  """
+  Get the current status of the platform
+  """
   platformStatus: PlatformStatus!
 
-  """Get a plugin by ID."""
+  """
+  Get a plugin by ID.
+  """
   plugin(id: String!): Plugin! @deprecated(reason: "Plugins are deprecated")
 
-  """Fetch logs for a plugin"""
+  """
+  Fetch logs for a plugin
+  """
   pluginLogs(
     endDate: DateTime
     environmentId: String!
 
-    """Filter logs by a string. Providing an empty value will match all logs."""
+    """
+    Filter logs by a string. Providing an empty value will match all logs.
+    """
     filter: String
 
-    """Limit the number of logs returned (defaults 100, max 5000)"""
+    """
+    Limit the number of logs returned (defaults 100, max 5000)
+    """
     limit: Int
     pluginId: String!
     startDate: DateTime
   ): [Log!]! @deprecated(reason: "Plugins are deprecated")
 
-  """Get the email preferences for a user"""
+  """
+  Get the email preferences for a user
+  """
   preferences(token: String): Preferences!
 
-  """Get a private network endpoint for a service instance."""
-  privateNetworkEndpoint(environmentId: String!, privateNetworkId: String!, serviceId: String!): PrivateNetworkEndpoint
+  """
+  Get a private network endpoint for a service instance.
+  """
+  privateNetworkEndpoint(
+    environmentId: String!
+    privateNetworkId: String!
+    serviceId: String!
+  ): PrivateNetworkEndpoint
 
-  """Check if an endpoint name is available."""
-  privateNetworkEndpointNameAvailable(environmentId: String!, prefix: String!, privateNetworkId: String!): Boolean!
+  """
+  Check if an endpoint name is available.
+  """
+  privateNetworkEndpointNameAvailable(
+    environmentId: String!
+    prefix: String!
+    privateNetworkId: String!
+  ): Boolean!
 
-  """List private networks for an environment."""
+  """
+  List private networks for an environment.
+  """
   privateNetworks(environmentId: String!): [PrivateNetwork!]!
 
-  """Get a project by ID"""
+  """
+  Get a project by ID
+  """
   project(id: String!): Project!
 
   """
@@ -3106,112 +4094,223 @@ type Query {
   """
   projectCompliance(projectId: String!): ProjectComplianceInfo!
 
-  """Get a project invitation by code"""
+  """
+  Get a project invitation by code
+  """
   projectInvitation(code: String!): PublicProjectInvitation!
 
-  """Get invitations for a project"""
+  """
+  Get invitations for a project
+  """
   projectInvitations(id: String!): [ProjectInvitation!]!
 
-  """Get an invite code for a project for a specifc role"""
+  """
+  Get an invite code for a project for a specifc role
+  """
   projectInviteCode(projectId: String!, role: ProjectRole!): InviteCode!
 
-  """Gets users who belong to a project along with their role"""
+  """
+  Gets users who belong to a project along with their role
+  """
   projectMembers(projectId: String!): [ProjectMember!]!
 
-  """Get resource access rules for project-specific actions"""
+  """
+  Get resource access rules for project-specific actions
+  """
   projectResourceAccess(projectId: String!): ProjectResourceAccess!
 
-  """Get a single project token by the value in the header"""
+  """
+  Get a single project token by the value in the header
+  """
   projectToken: ProjectToken!
 
-  """Get all project tokens for a project"""
-  projectTokens(after: String, before: String, first: Int, last: Int, projectId: String!): QueryProjectTokensConnection!
+  """
+  Get all project tokens for a project
+  """
+  projectTokens(
+    after: String
+    before: String
+    first: Int
+    last: Int
+    projectId: String!
+  ): QueryProjectTokensConnection!
 
-  """Get workspace members for a project with 2FA details"""
+  """
+  Get workspace members for a project with 2FA details
+  """
   projectWorkspaceMembers(projectId: String!): ProjectWorkspaceMembersResponse!
 
-  """Gets all projects for a user or workspace."""
-  projects(after: String, before: String, first: Int, includeDeleted: Boolean, last: Int, userId: String, workspaceId: String): QueryProjectsConnection!
+  """
+  Gets all projects for a user or workspace.
+  """
+  projects(
+    after: String
+    before: String
+    first: Int
+    includeDeleted: Boolean
+    last: Int
+    userId: String
+    workspaceId: String
+  ): QueryProjectsConnection!
 
-  """Get public Railway stats."""
+  """
+  Get public Railway stats.
+  """
   publicStats: PublicStats!
 
-  """Gets the ReferralInfo for the authenticated user."""
+  """
+  Gets the ReferralInfo for the authenticated user.
+  """
   referralInfo(workspaceId: String!): ReferralInfo!
 
-  """List available regions"""
+  """
+  List available regions
+  """
   regions(projectId: String): [Region!]!
 
-  """Get resource access for the current user or workspace"""
+  """
+  Get resource access for the current user or workspace
+  """
   resourceAccess(explicitResourceOwner: ExplicitOwnerInput!): ResourceAccess!
 
-  """Get a service by ID"""
+  """
+  Get a service by ID
+  """
   service(id: String!): Service!
 
-  """Checks if a service domain is available"""
+  """
+  Checks if a service domain is available
+  """
   serviceDomainAvailable(domain: String!): DomainAvailable!
 
-  """Get a service instance belonging to a service and environment"""
+  """
+  Get a service instance belonging to a service and environment
+  """
   serviceInstance(environmentId: String!, serviceId: String!): ServiceInstance!
 
-  """Check if the upstream repo for a service has an update available"""
-  serviceInstanceIsUpdatable(environmentId: String!, serviceId: String!): Boolean!
+  """
+  Check if the upstream repo for a service has an update available
+  """
+  serviceInstanceIsUpdatable(
+    environmentId: String!
+    serviceId: String!
+  ): Boolean!
 
   """
   Get the service instance resource limit overrides (null if no overrides set)
   """
-  serviceInstanceLimitOverride(environmentId: String!, serviceId: String!): ServiceInstanceLimit
+  serviceInstanceLimitOverride(
+    environmentId: String!
+    serviceId: String!
+  ): ServiceInstanceLimit
 
   """
   Get the merged resource limits for a service instance (includes plan defaults)
   """
-  serviceInstanceLimits(environmentId: String!, serviceId: String!): ServiceInstanceLimit!
+  serviceInstanceLimits(
+    environmentId: String!
+    serviceId: String!
+  ): ServiceInstanceLimit!
 
-  """Gets all sessions for authenticated user."""
-  sessions(after: String, before: String, first: Int, last: Int): QuerySessionsConnection!
+  """
+  Gets all sessions for authenticated user.
+  """
+  sessions(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): QuerySessionsConnection!
 
-  """Gets all SSH public keys for the authenticated user."""
-  sshPublicKeys(after: String, before: String, first: Int, last: Int): QuerySshPublicKeysConnection!
+  """
+  Gets all SSH public keys for the authenticated user.
+  """
+  sshPublicKeys(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): QuerySshPublicKeysConnection!
 
-  """All TCP proxies for a service instance"""
+  """
+  All TCP proxies for a service instance
+  """
   tcpProxies(environmentId: String!, serviceId: String!): [TCPProxy!]!
 
-  """Find a team by ID"""
-  team(id: String!): Team! @deprecated(reason: "Teams are now workspaces. Use the workspace query instead.")
+  """
+  Find a team by ID
+  """
+  team(id: String!): Team!
+    @deprecated(
+      reason: "Teams are now workspaces. Use the workspace query instead."
+    )
 
-  """Get all templates for a team."""
-  teamTemplates(after: String, before: String, first: Int, last: Int, teamId: String!): QueryTeamTemplatesConnection! @deprecated(reason: "Use templates instead - teams are now workspaces")
+  """
+  Get all templates for a team.
+  """
+  teamTemplates(
+    after: String
+    before: String
+    first: Int
+    last: Int
+    teamId: String!
+  ): QueryTeamTemplatesConnection!
+    @deprecated(reason: "Use templates instead - teams are now workspaces")
 
-  """Get a template by code or ID or GitHub owner and repo."""
+  """
+  Get a template by code or ID or GitHub owner and repo.
+  """
   template(code: String, id: String, owner: String, repo: String): Template!
 
-  """Get the metrics for a template."""
+  """
+  Get the metrics for a template.
+  """
   templateMetrics(id: String!): TemplateMetrics!
 
-  """Get the source template for a project."""
+  """
+  Get the source template for a project.
+  """
   templateSourceForProject(projectId: String!): Template
 
-  """Get all published templates."""
+  """
+  Get all published templates.
+  """
   templates(
     after: String
     before: String
     first: Int
     last: Int
 
-    """If set to true, only recommended templates will be returned."""
+    """
+    If set to true, only recommended templates will be returned.
+    """
     recommended: Boolean
 
-    """If set to true, only verified templates will be returned."""
+    """
+    If set to true, only verified templates will be returned.
+    """
     verified: Boolean
   ): QueryTemplatesConnection!
 
-  """Count all published templates."""
+  """
+  Count all published templates.
+  """
   templatesCount: Int!
 
-  """Get all trusted domains for a workspace"""
-  trustedDomains(after: String, before: String, first: Int, last: Int, workspaceId: String!): QueryTrustedDomainsConnection!
+  """
+  Get all trusted domains for a workspace
+  """
+  trustedDomains(
+    after: String
+    before: String
+    first: Int
+    last: Int
+    workspaceId: String!
+  ): QueryTrustedDomainsConnection!
 
-  """Gets the TwoFactorInfo for the authenticated user."""
+  """
+  Gets the TwoFactorInfo for the authenticated user.
+  """
   twoFactorInfo: TwoFactorInfo!
 
   """
@@ -3228,7 +4327,9 @@ type Query {
     """
     groupBy: [MetricTag!]
 
-    """Whether to include deleted projects in the usage."""
+    """
+    Whether to include deleted projects in the usage.
+    """
     includeDeleted: Boolean
     measurements: [MetricMeasurement!]!
     projectId: String
@@ -3236,14 +4337,31 @@ type Query {
     workspaceId: String
   ): [AggregatedUsage!]!
 
-  """Get the total kickback earnings for a user."""
-  userKickbackEarnings(userId: String!): UserKickbackEarnings! @deprecated(reason: "This field is deprecated and will be removed in future versions.")
+  """
+  Get the total kickback earnings for a user.
+  """
+  userKickbackEarnings(userId: String!): UserKickbackEarnings!
+    @deprecated(
+      reason: "This field is deprecated and will be removed in future versions."
+    )
 
-  """Get the public profile for a user"""
+  """
+  Get the public profile for a user
+  """
   userProfile(username: String!): UserProfileResponse!
 
-  """Get all templates for the current user."""
-  userTemplates(after: String, before: String, first: Int, last: Int): QueryUserTemplatesConnection! @deprecated(reason: "Users don't have personal templates anymore, they belong to their team now")
+  """
+  Get all templates for the current user.
+  """
+  userTemplates(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): QueryUserTemplatesConnection!
+    @deprecated(
+      reason: "Users don't have personal templates anymore, they belong to their team now"
+    )
 
   """
   All variables by pluginId or serviceId. If neither are provided, all shared variables are returned.
@@ -3252,46 +4370,88 @@ type Query {
     environmentId: String!
     projectId: String!
 
-    """Provide a serviceId to get all variables for a specific service."""
+    """
+    Provide a serviceId to get all variables for a specific service.
+    """
     serviceId: String
     unrendered: Boolean
   ): EnvironmentVariables!
 
-  """All rendered variables that are required for a service deployment."""
-  variablesForServiceDeployment(environmentId: String!, projectId: String!, serviceId: String!): EnvironmentVariables!
+  """
+  All rendered variables that are required for a service deployment.
+  """
+  variablesForServiceDeployment(
+    environmentId: String!
+    projectId: String!
+    serviceId: String!
+  ): EnvironmentVariables!
 
-  """Get information about the user's Vercel accounts"""
+  """
+  Get information about the user's Vercel accounts
+  """
   vercelInfo: VercelInfo!
 
-  """Get a single volume instance by id"""
+  """
+  Get a single volume instance by id
+  """
   volumeInstance(id: String!): VolumeInstance!
 
-  """List backups of a volume instance"""
+  """
+  List backups of a volume instance
+  """
   volumeInstanceBackupList(
-    """The id of the volume instance to list the backups of"""
+    """
+    The id of the volume instance to list the backups of
+    """
     volumeInstanceId: String!
   ): [VolumeInstanceBackup!]!
 
-  """List backups schedules of a volume instance"""
+  """
+  List backups schedules of a volume instance
+  """
   volumeInstanceBackupScheduleList(
-    """The id of the volume instance to list the schedules of"""
+    """
+    The id of the volume instance to list the schedules of
+    """
     volumeInstanceId: String!
   ): [VolumeInstanceBackupSchedule!]!
 
-  """Gets the status of a workflow"""
+  """
+  Gets the status of a workflow
+  """
   workflowStatus(workflowId: String!): WorkflowResult!
 
-  """Get the workspace"""
+  """
+  Get the workspace
+  """
   workspace(workspaceId: String!): Workspace!
 
-  """Find a workspace by invite code"""
+  """
+  Find a workspace by invite code
+  """
   workspaceByCode(code: String!): Workspace!
 
-  """Gets all identity providers of a workspace"""
-  workspaceIdentityProviders(after: String, before: String, first: Int, last: Int, workspaceId: String!): QueryWorkspaceIdentityProvidersConnection!
+  """
+  Gets all identity providers of a workspace
+  """
+  workspaceIdentityProviders(
+    after: String
+    before: String
+    first: Int
+    last: Int
+    workspaceId: String!
+  ): QueryWorkspaceIdentityProvidersConnection!
 
-  """Get all templates for a workspace."""
-  workspaceTemplates(after: String, before: String, first: Int, last: Int, workspaceId: String!): QueryWorkspaceTemplatesConnection!
+  """
+  Get all templates for a workspace.
+  """
+  workspaceTemplates(
+    after: String
+    before: String
+    first: Int
+    last: Int
+    workspaceId: String!
+  ): QueryWorkspaceTemplatesConnection!
 }
 
 type QueryApiTokensConnection {
@@ -3575,35 +4735,49 @@ type ReferralUser {
 }
 
 type Region {
-  """Region country"""
+  """
+  Region country
+  """
   country: String!
   deploymentConstraints: RegionDeploymentConstraints
   location: String!
   name: String!
 
-  """Region is on Railway Metal"""
+  """
+  Region is on Railway Metal
+  """
   railwayMetal: Boolean
   region: String
   workspaceId: String
 }
 
 type RegionDeploymentConstraints {
-  """Admin only region"""
+  """
+  Admin only region
+  """
   adminOnly: Boolean
 
-  """Deprecation information for the region"""
+  """
+  Deprecation information for the region
+  """
   deprecationInfo: RegionDeprecationInfo
   runtimeExclusivity: [String!]
 
-  """Staging only region"""
+  """
+  Staging only region
+  """
   stagingOnly: Boolean
 }
 
 type RegionDeprecationInfo {
-  """Specifies if the region is deprecated"""
+  """
+  Specifies if the region is deprecated
+  """
   isDeprecated: Boolean!
 
-  """Replacement region for the deprecated region"""
+  """
+  Replacement region for the deprecated region
+  """
   replacementRegion: String!
 }
 
@@ -3629,7 +4803,9 @@ enum ReplicateVolumeInstanceSnapshotStatus {
   UNRECOGNIZED
 }
 
-"""The status of a volume instance replication"""
+"""
+The status of a volume instance replication
+"""
 enum ReplicateVolumeInstanceStatus {
   COMPLETED
   ERROR
@@ -3662,17 +4838,23 @@ enum RestartPolicyType {
 }
 
 """
-
 SerializedTemplateConfig is a custom scalar type that represents the serializedConfig for a template.
 JSON Schema: https://backboard.railway.com/schema/template.schema.json
-
 """
 scalar SerializedTemplateConfig
 
 type Service implements Node {
   createdAt: DateTime!
   deletedAt: DateTime
-  deployments(after: String, before: String, first: Int, last: Int): ServiceDeploymentsConnection! @deprecated(reason: "Use environment.deployments for properly scoped access control")
+  deployments(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): ServiceDeploymentsConnection!
+    @deprecated(
+      reason: "Use environment.deployments for properly scoped access control"
+    )
   featureFlags: [ActiveServiceFeatureFlag!]!
 
   """
@@ -3685,8 +4867,21 @@ type Service implements Node {
   name: String!
   project: Project!
   projectId: String!
-  repoTriggers(after: String, before: String, first: Int, last: Int): ServiceRepoTriggersConnection!
-  serviceInstances(after: String, before: String, first: Int, last: Int): ServiceServiceInstancesConnection! @deprecated(reason: "Use environment.serviceInstances for properly scoped access control")
+  repoTriggers(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): ServiceRepoTriggersConnection!
+  serviceInstances(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): ServiceServiceInstancesConnection!
+    @deprecated(
+      reason: "Use environment.serviceInstances for properly scoped access control"
+    )
   templateId: String
   templateServiceId: String
   templateThreadSlug: String
@@ -3694,20 +4889,28 @@ type Service implements Node {
 }
 
 type ServiceBackupInfo {
-  """List of enabled backup schedule kinds (DAILY, WEEKLY, MONTHLY)"""
+  """
+  List of enabled backup schedule kinds (DAILY, WEEKLY, MONTHLY)
+  """
   schedules: [VolumeInstanceBackupScheduleKind!]!
   serviceId: String!
   serviceName: String!
 }
 
 input ServiceConnectInput {
-  """The branch to connect to. e.g. 'main'"""
+  """
+  The branch to connect to. e.g. 'main'
+  """
   branch: String
 
-  """Name of the Dockerhub or GHCR image to connect this service to."""
+  """
+  Name of the Dockerhub or GHCR image to connect this service to.
+  """
   image: String
 
-  """The full name of the repo to connect to. e.g. 'railwayapp/starters'"""
+  """
+  The full name of the repo to connect to. e.g. 'railwayapp/starters'
+  """
   repo: String
 }
 
@@ -3726,7 +4929,9 @@ input ServiceCreateInput {
   registryCredentials: RegistryCredentialsInput
   source: ServiceSourceInput
 
-  """Template ID. Required when templateServiceId is provided."""
+  """
+  Template ID. Required when templateServiceId is provided.
+  """
   templateId: String
 
   """
@@ -3811,7 +5016,9 @@ type ServiceInstance implements Node {
   ipv6EgressEnabled: Boolean
   isUpdatable: Boolean!
 
-  """The most recent deployment for this service instance"""
+  """
+  The most recent deployment for this service instance
+  """
   latestDeployment: Deployment
   nextCronRunAt: DateTime
   nixpacksPlan: JSON
@@ -3840,11 +5047,15 @@ scalar ServiceInstanceLimit
 input ServiceInstanceLimitsUpdateInput {
   environmentId: String!
 
-  """Amount of memory in GB to allocate to the service instance"""
+  """
+  Amount of memory in GB to allocate to the service instance
+  """
   memoryGB: Float
   serviceId: String!
 
-  """Number of vCPUs to allocate to the service instance"""
+  """
+  Number of vCPUs to allocate to the service instance
+  """
   vCPUs: Float
 }
 
@@ -3977,81 +5188,131 @@ input SshPublicKeyCreateInput {
 }
 
 type Subscription {
-  """Stream logs for a build"""
+  """
+  Stream logs for a build
+  """
   buildLogs(
     deploymentId: String!
 
-    """Filter logs by a string. Providing an empty value will match all logs."""
+    """
+    Filter logs by a string. Providing an empty value will match all logs.
+    """
     filter: String
 
-    """Limit the number of logs returned (defaults 100, max 5000)"""
+    """
+    Limit the number of logs returned (defaults 100, max 5000)
+    """
     limit: Int
   ): [Log!]!
 
-  """Subscribe to updates for a specific deployment"""
+  """
+  Subscribe to updates for a specific deployment
+  """
   deployment(id: String!): Deployment!
 
-  """Subscribe to deployment events for a specific deployment"""
+  """
+  Subscribe to deployment events for a specific deployment
+  """
   deploymentEvents(id: String!): DeploymentEvent!
 
-  """Subscribe to deployment instance executions for a specific deployment"""
-  deploymentInstanceExecutions(input: DeploymentInstanceExecutionInput!): DeploymentInstanceExecution!
+  """
+  Subscribe to deployment instance executions for a specific deployment
+  """
+  deploymentInstanceExecutions(
+    input: DeploymentInstanceExecutionInput!
+  ): DeploymentInstanceExecution!
 
-  """Stream logs for a deployment"""
+  """
+  Stream logs for a deployment
+  """
   deploymentLogs(
     deploymentId: String!
 
-    """Filter logs by a string. Providing an empty value will match all logs."""
+    """
+    Filter logs by a string. Providing an empty value will match all logs.
+    """
     filter: String
 
-    """Limit the number of logs returned (defaults 100, max 5000)"""
+    """
+    Limit the number of logs returned (defaults 100, max 5000)
+    """
     limit: Int
   ): [Log!]!
 
-  """Stream logs for a project environment"""
+  """
+  Stream logs for a project environment
+  """
   environmentLogs(
-    """Latest date to look for logs after the anchor"""
+    """
+    Latest date to look for logs after the anchor
+    """
     afterDate: String
 
-    """Limit the number of logs returned after the anchor"""
+    """
+    Limit the number of logs returned after the anchor
+    """
     afterLimit: Int
 
-    """Target date time to look for logs"""
+    """
+    Target date time to look for logs
+    """
     anchorDate: String
 
-    """Oldest date to look for logs before the anchor"""
+    """
+    Oldest date to look for logs before the anchor
+    """
     beforeDate: String
 
-    """Limit the number of logs returned before the anchor"""
+    """
+    Limit the number of logs returned before the anchor
+    """
     beforeLimit: Int
     environmentId: String!
 
-    """Filter logs using a query syntax"""
+    """
+    Filter logs using a query syntax
+    """
     filter: String
   ): [Log!]!
 
-  """Subscribe to updates for the staged patch for a single environment."""
+  """
+  Subscribe to updates for the staged patch for a single environment.
+  """
   environmentStagedPatch(environmentId: String!): EnvironmentPatch!
 
-  """Stream HTTP logs for a deployment"""
+  """
+  Stream HTTP logs for a deployment
+  """
   httpLogs(
-    """Latest date to look for logs after the anchor"""
+    """
+    Latest date to look for logs after the anchor
+    """
     afterDate: String
 
-    """Limit the number of logs returned after the anchor"""
+    """
+    Limit the number of logs returned after the anchor
+    """
     afterLimit: Int
 
-    """Target date time to look for logs"""
+    """
+    Target date time to look for logs
+    """
     anchorDate: String
 
-    """Oldest date to look for logs before the anchor"""
+    """
+    Oldest date to look for logs before the anchor
+    """
     beforeDate: String
 
-    """Limit the number of logs returned before the anchor"""
+    """
+    Limit the number of logs returned before the anchor
+    """
     beforeLimit: Int
     deploymentId: String!
 
-    """Filter logs using a query syntax"""
+    """
+    Filter logs using a query syntax
+    """
     filter: String
   ): [HttpLog!]!
 
@@ -4060,20 +5321,30 @@ type Subscription {
   """
   notificationDeliveryUpdated: NotificationDeliveryUpdate!
 
-  """Stream logs for a plugin"""
+  """
+  Stream logs for a plugin
+  """
   pluginLogs(
     environmentId: String!
 
-    """Filter logs by a string. Providing an empty value will match all logs."""
+    """
+    Filter logs by a string. Providing an empty value will match all logs.
+    """
     filter: String
 
-    """Limit the number of logs returned (defaults 100, max 5000)"""
+    """
+    Limit the number of logs returned (defaults 100, max 5000)
+    """
     limit: Int
     pluginId: String!
   ): [Log!]! @deprecated(reason: "Plugins are deprecated")
 
-  """Subscribe to migration progress updates for a volume"""
-  replicationProgress(volumeInstanceId: String!): VolumeReplicationProgressUpdate!
+  """
+  Subscribe to migration progress updates for a volume
+  """
+  replicationProgress(
+    volumeInstanceId: String!
+  ): VolumeReplicationProgressUpdate!
 }
 
 type SubscriptionDiscount {
@@ -4113,14 +5384,12 @@ enum SubscriptionState {
 }
 
 """
-
 Support Health Metrics for Template Support Bonus Calculation..
 Contains metrics calculated from community support thread performance:
 - solved: Percentage (0-100) of solved threads
 - csat: Percentage (0-100) of threads with positive customer satisfaction
 - aggregateHealth: Average of solved and csat when both available, otherwise just solved percentage
 Templates with aggregateHealth >= 80 qualify for support bonus (additional 10% kickback).
-
 """
 scalar SupportHealthMetrics
 
@@ -4158,9 +5427,11 @@ enum TCPProxySyncStatus {
 }
 
 type Team implements Node {
-  adoptionHistory: [AdoptionInfo!]! @deprecated(reason: "Use workspace object instead")
+  adoptionHistory: [AdoptionInfo!]!
+    @deprecated(reason: "Use workspace object instead")
   adoptionLevel: Float! @deprecated(reason: "Use workspace object instead")
-  apiTokenRateLimit: ApiTokenRateLimit @deprecated(reason: "Use workspace object instead")
+  apiTokenRateLimit: ApiTokenRateLimit
+    @deprecated(reason: "Use workspace object instead")
   avatar: String @deprecated(reason: "Use workspace object instead")
   createdAt: DateTime! @deprecated(reason: "Use workspace object instead")
   customer: Customer! @deprecated(reason: "Use workspace object instead")
@@ -4168,10 +5439,17 @@ type Team implements Node {
   members: [TeamMember!]! @deprecated(reason: "Use workspace object instead")
   name: String! @deprecated(reason: "Use workspace object instead")
   preferredRegion: String @deprecated(reason: "Use workspace object instead")
-  projects(after: String, before: String, first: Int, last: Int): TeamProjectsConnection! @deprecated(reason: "Use workspace object instead")
+  projects(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): TeamProjectsConnection! @deprecated(reason: "Use workspace object instead")
   slackChannelId: String @deprecated(reason: "Use workspace object instead")
-  supportTierOverride: SupportTierOverride @deprecated(reason: "Use workspace object instead")
-  teamPermissions: [TeamPermission!]! @deprecated(reason: "Use workspace object instead")
+  supportTierOverride: SupportTierOverride
+    @deprecated(reason: "Use workspace object instead")
+  teamPermissions: [TeamPermission!]!
+    @deprecated(reason: "Use workspace object instead")
   updatedAt: DateTime! @deprecated(reason: "Use workspace object instead")
   workspace: Workspace! @deprecated(reason: "Use workspace object instead")
 }
@@ -4180,7 +5458,9 @@ type TeamMember {
   avatar: String
   email: String!
 
-  """Only retrieved if requested by an admin"""
+  """
+  Only retrieved if requested by an admin
+  """
   featureFlags: [ActiveFeatureFlag!]
   id: String!
   name: String
@@ -4231,13 +5511,21 @@ type Template implements Node {
   isV2Template: Boolean!
   isVerified: Boolean!
   languages: [String!]
-  metadata: TemplateMetadata! @deprecated(reason: "Deprecated in favor of listing the fields individually.")
+  metadata: TemplateMetadata!
+    @deprecated(
+      reason: "Deprecated in favor of listing the fields individually."
+    )
   name: String!
   projects: Int!
   readme: String
   recentProjects: Int!
   serializedConfig: SerializedTemplateConfig
-  services(after: String, before: String, first: Int, last: Int): TemplateServicesConnection!
+  services(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): TemplateServicesConnection!
   similarTemplates: [SimilarTemplate!]!
   status: TemplateStatus!
   supportHealthMetrics: SupportHealthMetrics
@@ -4363,7 +5651,9 @@ input TemplateServiceSourceEjectInput {
   repoName: String!
   repoOwner: String!
 
-  """Provide multiple serviceIds when ejecting services from a monorepo."""
+  """
+  Provide multiple serviceIds when ejecting services from a monorepo.
+  """
   serviceIds: [String!]!
   upstreamUrl: String!
 }
@@ -4435,7 +5725,9 @@ input UpdateNotificationRuleInput {
   severities: [NotificationSeverity!]
 }
 
-"""The `Upload` scalar type represents a file upload."""
+"""
+The `Upload` scalar type represents a file upload.
+"""
 scalar Upload
 
 type UsageLimit implements Node {
@@ -4477,15 +5769,33 @@ type User implements Node {
   name: String
   platformFeatureFlags: [ActivePlatformFlag!]!
   profile: UserProfile
-  projects(after: String, before: String, first: Int, last: Int): UserProjectsConnection! @deprecated(reason: "This field will not return anything anymore, go through the workspace's projects")
-  providerAuths(after: String, before: String, first: Int, last: Int): UserProviderAuthsConnection!
+  projects(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): UserProjectsConnection!
+    @deprecated(
+      reason: "This field will not return anything anymore, go through the workspace's projects"
+    )
+  providerAuths(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): UserProviderAuthsConnection!
   registrationStatus: RegistrationStatus!
   riskLevel: Float
   termsAgreedOn: DateTime
   username: String
-  workspace: Workspace @deprecated(reason: "Use user.workspaces instead, no user are associated to a workspace")
+  workspace: Workspace
+    @deprecated(
+      reason: "Use user.workspaces instead, no user are associated to a workspace"
+    )
 
-  """Workspaces user is member of"""
+  """
+  Workspaces user is member of
+  """
   workspaces: [Workspace!]!
 }
 
@@ -4522,9 +5832,19 @@ type UserProfileResponse {
   name: String
   profile: UserProfile!
 
-  """Gets all public projects for a user."""
-  publicProjects(after: String, before: String, first: Int, last: Int): UserProfileResponsePublicProjectsConnection!
-  publishedTemplates: [SimilarTemplate!]! @deprecated(reason: "There are no personal templates anymore, they all belong to a workspace")
+  """
+  Gets all public projects for a user.
+  """
+  publicProjects(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): UserProfileResponsePublicProjectsConnection!
+  publishedTemplates: [SimilarTemplate!]!
+    @deprecated(
+      reason: "There are no personal templates anymore, they all belong to a workspace"
+    )
   state: String
   totalDeploys: Int!
   username: String
@@ -4591,7 +5911,9 @@ input VariableCollectionUpsertInput {
   replace: Boolean = false
   serviceId: String
 
-  """Skip deploys for affected services"""
+  """
+  Skip deploys for affected services
+  """
   skipDeploys: Boolean = false
   variables: EnvironmentVariables!
 }
@@ -4609,7 +5931,9 @@ input VariableUpsertInput {
   projectId: String!
   serviceId: String
 
-  """Skip deploys for affected services"""
+  """
+  Skip deploys for affected services
+  """
   skipDeploys: Boolean = false
   value: String!
 }
@@ -4639,7 +5963,15 @@ type Volume implements Node {
   name: String!
   project: Project!
   projectId: String!
-  volumeInstances(after: String, before: String, first: Int, last: Int): VolumeVolumeInstancesConnection! @deprecated(reason: "Use environment.volumeInstances for properly scoped access control")
+  volumeInstances(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): VolumeVolumeInstancesConnection!
+    @deprecated(
+      reason: "Use environment.volumeInstances for properly scoped access control"
+    )
 }
 
 input VolumeCreateInput {
@@ -4649,10 +5981,14 @@ input VolumeCreateInput {
   """
   environmentId: String
 
-  """The path in the container to mount the volume to"""
+  """
+  The path in the container to mount the volume to
+  """
   mountPath: String!
 
-  """The project to create the volume in"""
+  """
+  The project to create the volume in
+  """
   projectId: String!
 
   """
@@ -4784,7 +6120,9 @@ enum VolumeState {
 }
 
 input VolumeUpdateInput {
-  """The name of the volume"""
+  """
+  The name of the volume
+  """
   name: String
 }
 
@@ -4832,17 +6170,29 @@ type Workspace implements Node {
   customer: Customer!
   discordRole: String
 
-  """Whether 2FA enforcement is enabled for this workspace."""
+  """
+  Whether 2FA enforcement is enabled for this workspace.
+  """
   has2FAEnforcement: Boolean!
   hasSAML: Boolean!
   id: ID!
-  identityProviders(after: String, before: String, first: Int, last: Int): WorkspaceIdentityProvidersConnection!
+  identityProviders(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): WorkspaceIdentityProvidersConnection!
   members: [WorkspaceMember!]!
   name: String!
   partnerProfile: PartnerProfile
   plan: Plan!
   preferredRegion: String
-  projects(after: String, before: String, first: Int, last: Int): WorkspaceProjectsConnection!
+  projects(
+    after: String
+    before: String
+    first: Int
+    last: Int
+  ): WorkspaceProjectsConnection!
 
   """
   Whether the current user's access is redacted due to pending 2FA requirement.
@@ -4852,9 +6202,11 @@ type Workspace implements Node {
   redactedDueTo2FAPending: Boolean!
   referredUsers: [ReferralUser!]!
   slackChannelId: String
-  subscriptionModel: SubscriptionModel! @deprecated(reason: "Use plan field instead")
+  subscriptionModel: SubscriptionModel!
+    @deprecated(reason: "Use plan field instead")
   supportTierOverride: SupportTierOverride
-  team: Team @deprecated(reason: "Teams are being removed from the system, don't use it")
+  team: Team
+    @deprecated(reason: "Teams are being removed from the system, don't use it")
   updatedAt: DateTime!
 
   """
@@ -4907,13 +6259,17 @@ type WorkspaceMember {
   avatar: String
   email: String!
 
-  """Only retrieved if requested by an admin"""
+  """
+  Only retrieved if requested by an admin
+  """
   featureFlags: [ActiveFeatureFlag!]
   id: String!
   name: String
   role: TeamRole!
 
-  """Only retrieved if requested by an admin"""
+  """
+  Only retrieved if requested by an admin
+  """
   twoFactorAuthEnabled: Boolean
 }
 
@@ -4953,4 +6309,3 @@ input WorkspaceUserInviteInput {
 input WorkspaceUserRemoveInput {
   userId: String!
 }
-

@@ -6,7 +6,13 @@ export interface AskewStackService {
   kind: AskewStackServiceKind;
   name: string;
   image?: string;
+  dockerfile?: string;
   templateId?: string;
+  language?: string;
+  devPath?: string;
+  devInstallCommand?: string;
+  devStartDevCommand?: string;
+  devAgent?: string;
 }
 
 export interface AskewStackRelationship {
@@ -23,6 +29,7 @@ export interface AskewRepoStackInspection {
   devService: string;
   agent?: string;
   devServerImage?: string;
+  devServerDockerfile?: string;
   configBranch: string;
   services: AskewStackService[];
   relationships: AskewStackRelationship[];
@@ -49,6 +56,7 @@ interface ParsedAskewConfig {
   devService: string;
   agent?: string;
   devServerImage?: string;
+  devServerDockerfile?: string;
   services: AskewStackService[];
   relationships: AskewStackRelationship[];
 }
@@ -68,6 +76,7 @@ export async function inspectGitHubRepoForAskewStack(
     devService: parsedConfig.devService,
     agent: parsedConfig.agent,
     devServerImage: parsedConfig.devServerImage,
+    devServerDockerfile: parsedConfig.devServerDockerfile,
     configBranch: config.branch,
     services: parsedConfig.services,
     relationships: parsedConfig.relationships,
@@ -190,10 +199,11 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
   let devService: string | undefined;
   let agent: string | undefined;
   let devServerImage: string | undefined;
+  let devServerDockerfile: string | undefined;
   let hasDevServerSection = false;
   let currentService: Record<string, string | undefined> | undefined;
   const serviceConfigMaps: Array<Record<string, string | undefined>> = [];
-  const relationships: AskewStackRelationship[] = [];
+  const sectionRelationships: AskewStackRelationship[] = [];
 
   const lines = source.split(/\r?\n/);
 
@@ -230,7 +240,7 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
       continue;
     }
 
-    const keyValueMatch = trimmed.match(/^([A-Za-z0-9_-]+)\s*=\s*(.+)$/);
+    const keyValueMatch = trimmed.match(/^([A-Za-z0-9_.-]+)\s*=\s*(.+)$/);
     if (!keyValueMatch) {
       continue;
     }
@@ -267,6 +277,14 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
       devServerImage = parsedValue;
     }
 
+    if (
+      section === 'dev_server' &&
+      (key === 'dockerfile' || key === 'dockerfile_path') &&
+      !devServerDockerfile
+    ) {
+      devServerDockerfile = parsedValue;
+    }
+
     if (section === 'services' && currentService) {
       currentService[key] = parsedValue;
     }
@@ -284,7 +302,7 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
         key,
         parsedValue,
       );
-      relationships.push(relationship);
+      sectionRelationships.push(relationship);
     }
   }
 
@@ -292,8 +310,12 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
     serviceConfigMaps.push(currentService);
   }
 
-  const services = serviceConfigMaps.map((service, index) =>
+  const mappedServices = serviceConfigMaps.map((service, index) =>
     mapServiceDefinition(service, index),
+  );
+  const services = mappedServices.map((mapped) => mapped.service);
+  const inlineRelationships = mappedServices.flatMap(
+    (mapped) => mapped.relationships,
   );
 
   if (!devService) {
@@ -310,6 +332,34 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
     devService = 'dev_server';
   }
 
+  const devRuntimeServices = services.filter(hasDevRuntimeMetadata);
+  if (!devService && devRuntimeServices.length > 0) {
+    devService = devRuntimeServices[0].name;
+  }
+
+  if (devRuntimeServices.length > 1) {
+    throw new Error(
+      'askew.stack.toml has multiple services with dev.* runtime metadata. Keep dev runtime metadata on a single service.',
+    );
+  }
+
+  if (!agent && devService) {
+    const matchingService = services.find((service) => service.name === devService);
+    if (matchingService?.devAgent) {
+      agent = matchingService.devAgent;
+    }
+  }
+
+  if (!devServerImage && !devServerDockerfile && devService) {
+    const matchingService = services.find(
+      (service) => service.name === devService && service.kind === 'container',
+    );
+    if (matchingService) {
+      devServerImage = matchingService.image;
+      devServerDockerfile = matchingService.dockerfile;
+    }
+  }
+
   if (!stackName) {
     throw new Error(
       'askew.stack.toml is missing a stack name (expected top-level `name = "..."`).',
@@ -318,7 +368,7 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
 
   if (!devService) {
     throw new Error(
-      'askew.stack.toml is missing a dev service definition in `[dev_server]`.',
+      'askew.stack.toml is missing a dev service definition. Add dev.* runtime metadata to a service in [[services]].',
     );
   }
 
@@ -327,8 +377,9 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
     devService,
     agent,
     devServerImage,
+    devServerDockerfile,
     services,
-    relationships,
+    relationships: [...sectionRelationships, ...inlineRelationships],
   };
 }
 
@@ -385,7 +436,7 @@ function parseRelationshipReference(
 function mapServiceDefinition(
   service: Record<string, string | undefined>,
   index: number,
-): AskewStackService {
+): { service: AskewStackService; relationships: AskewStackRelationship[] } {
   const kind = normalizeServiceKind(service.kind);
   const serviceName =
     service.service ??
@@ -404,17 +455,76 @@ function mapServiceDefinition(
     }
 
     return {
-      kind,
-      name: serviceName,
-      templateId,
+      service: {
+        kind,
+        name: serviceName,
+        templateId,
+      },
+      relationships: parseInlineServiceRelationships(serviceName, service),
     };
   }
 
   return {
-    kind,
-    name: serviceName,
-    image: service.image,
+    service: {
+      kind,
+      name: serviceName,
+      image: service.image,
+      dockerfile: service.dockerfile ?? service.dockerfile_path,
+      language: service.language ?? service['dev.language'] ?? service.dev_language,
+      devPath: service['dev.path'] ?? service.dev_path ?? service.path,
+      devInstallCommand:
+        service['dev.install_command'] ??
+        service.dev_install_command ??
+        service.install_command,
+      devStartDevCommand:
+        service['dev.start_dev_command'] ??
+        service.dev_start_dev_command ??
+        service.start_dev_command,
+      devAgent: service['dev.agent'] ?? service.dev_agent ?? service.agent,
+    },
+    relationships: parseInlineServiceRelationships(serviceName, service),
   };
+}
+
+function hasDevRuntimeMetadata(service: AskewStackService) {
+  return Boolean(
+    service.devPath ||
+      service.devInstallCommand ||
+      service.devStartDevCommand ||
+      service.devAgent ||
+      service.language,
+  );
+}
+
+function parseInlineServiceRelationships(
+  sourceService: string,
+  service: Record<string, string | undefined>,
+) {
+  const relationships: AskewStackRelationship[] = [];
+
+  for (const [key, value] of Object.entries(service)) {
+    if (!value) {
+      continue;
+    }
+
+    let targetEnvVar: string | undefined;
+
+    if (key.startsWith('relationship.')) {
+      targetEnvVar = key.slice('relationship.'.length);
+    } else if (key.startsWith('relationships.')) {
+      targetEnvVar = key.slice('relationships.'.length);
+    }
+
+    if (!targetEnvVar) {
+      continue;
+    }
+
+    relationships.push(
+      parseRelationshipReference(sourceService, targetEnvVar, value),
+    );
+  }
+
+  return relationships;
 }
 
 function normalizeServiceKind(

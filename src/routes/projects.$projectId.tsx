@@ -9,6 +9,7 @@ import {
 } from '@/server/server-fns/projects';
 import {
   createStackForProject,
+  deleteStackForProject,
   getRailwayEnvironmentsForProject,
   getStackPreviewForProject,
   getStacksForProject,
@@ -130,6 +131,8 @@ function ProjectDetailPage() {
   const [failedStackStepId, setFailedStackStepId] =
     useState<StackCreationStepId | null>(null);
   const [runningStackStepIndex, setRunningStackStepIndex] = useState(0);
+  const [deletingStackId, setDeletingStackId] = useState<number | null>(null);
+  const [deleteStackError, setDeleteStackError] = useState<string | null>(null);
   const [isCreateFormOpen, setIsCreateFormOpen] = useState(false);
   const stackProgressTimer = useRef<number | null>(null);
   const effectiveSelectedEnvironmentId =
@@ -256,6 +259,42 @@ function ProjectDetailPage() {
         stackProgressTimer.current = null;
       }
       setIsCreatingStack(false);
+    }
+  }
+
+  async function onDeleteStack(input: {
+    stackId: number;
+    stackName: string;
+    environmentName: string | null;
+  }) {
+    if (!project) {
+      return;
+    }
+
+    const confirmed =
+      typeof window === 'undefined'
+        ? true
+        : window.confirm(
+            `Delete stack "${input.stackName}" and Railway environment "${input.environmentName ?? 'unknown'}"? This cannot be undone.`,
+          );
+    if (!confirmed) {
+      return;
+    }
+
+    setDeleteStackError(null);
+    setDeletingStackId(input.stackId);
+    try {
+      await deleteStackForProject({
+        data: {
+          projectId: project.id,
+          stackId: input.stackId,
+        },
+      });
+      await router.invalidate();
+    } catch (error) {
+      setDeleteStackError(getErrorMessage(error));
+    } finally {
+      setDeletingStackId(null);
     }
   }
 
@@ -690,6 +729,9 @@ function ProjectDetailPage() {
 
                 <Card className="border-dust-grey-800 bg-dust-grey-900/40 py-0 shadow-none">
                   <CardContent className="p-0">
+                    {deleteStackError ? (
+                      <ErrorBanner className="m-4">{deleteStackError}</ErrorBanner>
+                    ) : null}
                     {stacks.length ? (
                       <ul className="divide-y divide-dust-grey-800">
                         {stacks.map((stack) => (
@@ -711,22 +753,46 @@ function ProjectDetailPage() {
                                   </span>
                                   {project.railwayProjectID &&
                                   stack.railwayEnvironmentID ? (
-                                    <Button
-                                      asChild
-                                      size="xs"
-                                      variant="outline-dark"
-                                    >
-                                      <a
-                                        href={getRailwayEnvironmentUrl(
-                                          project.railwayProjectID,
-                                          stack.railwayEnvironmentID,
-                                        )}
-                                        target="_blank"
-                                        rel="noreferrer"
+                                    <>
+                                      <Button
+                                        asChild
+                                        size="xs"
+                                        variant="outline-dark"
                                       >
-                                        Open env
-                                      </a>
-                                    </Button>
+                                        <a
+                                          href={getRailwayEnvironmentUrl(
+                                            project.railwayProjectID,
+                                            stack.railwayEnvironmentID,
+                                          )}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                        >
+                                          Open env
+                                        </a>
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        size="xs"
+                                        variant="outline-dark"
+                                        disabled={deletingStackId === stack.id}
+                                        onClick={() =>
+                                          onDeleteStack({
+                                            stackId: stack.id,
+                                            stackName: stack.name,
+                                            environmentName:
+                                              stack.railwayEnvironmentName,
+                                          })
+                                        }
+                                      >
+                                        {deletingStackId === stack.id ? (
+                                          <LoaderCircle
+                                            size={13}
+                                            className="animate-spin"
+                                          />
+                                        ) : null}
+                                        Delete
+                                      </Button>
+                                    </>
                                   ) : null}
                                 </div>
                                 {stack.devService || stack.agent ? (

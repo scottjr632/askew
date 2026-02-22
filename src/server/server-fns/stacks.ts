@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { createServerFn } from '@tanstack/react-start';
 import RelayRuntime from 'relay-runtime';
 import { z } from 'zod';
@@ -16,6 +16,7 @@ import type {
   stacksCreateRailwayServiceMutation$variables,
 } from './__generated__/stacksCreateRailwayServiceMutation.graphql';
 import type { stacksDeployRailwayServiceMutation } from './__generated__/stacksDeployRailwayServiceMutation.graphql';
+import type { stacksDeleteRailwayEnvironmentMutation } from './__generated__/stacksDeleteRailwayEnvironmentMutation.graphql';
 import type { stacksRailwayEnvironmentDetailsQuery } from './__generated__/stacksRailwayEnvironmentDetailsQuery.graphql';
 import type { stacksRailwayEnvironmentsQuery } from './__generated__/stacksRailwayEnvironmentsQuery.graphql';
 import type { stacksRailwayTemplateQuery } from './__generated__/stacksRailwayTemplateQuery.graphql';
@@ -69,6 +70,12 @@ const stacksRailwayWorkspaceForTemplate = graphql`
   }
 `;
 
+const stacksDeleteRailwayEnvironmentMutation = graphql`
+  mutation stacksDeleteRailwayEnvironmentMutation($id: String!) {
+    environmentDelete(id: $id)
+  }
+`;
+
 
 const getStacksForProjectSchema = z.object({
   projectId: z.number().int().positive(),
@@ -95,6 +102,11 @@ const createStackSchema = z
       });
     }
   });
+
+const deleteStackSchema = z.object({
+  projectId: z.number().int().positive(),
+  stackId: z.number().int().positive(),
+});
 
 export const getStacksForProject = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => getStacksForProjectSchema.parse(data))
@@ -501,6 +513,39 @@ export const createStackForProject = createServerFn({ method: 'POST' })
       railwayDevServiceId: devServerService.id,
     });
     return stack;
+  });
+
+export const deleteStackForProject = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => deleteStackSchema.parse(data))
+  .handler(async ({ data }) => {
+    const project = await db.query.projectsTable.findFirst({
+      where: eq(projectsTable.id, data.projectId),
+    });
+    if (!project) {
+      throw new Error(`Project ${data.projectId} not found.`);
+    }
+
+    const stack = await db.query.stacks.findFirst({
+      where: and(eq(stacks.id, data.stackId), eq(stacks.projectId, data.projectId)),
+    });
+    if (!stack) {
+      throw new Error(`Stack ${data.stackId} not found.`);
+    }
+
+    if (stack.railwayEnvironmentID) {
+      await makeRailwayGraphQLRequest<stacksDeleteRailwayEnvironmentMutation>(
+        stacksDeleteRailwayEnvironmentMutation,
+        {
+          id: stack.railwayEnvironmentID,
+        },
+      );
+    }
+
+    await db
+      .delete(stacks)
+      .where(and(eq(stacks.id, data.stackId), eq(stacks.projectId, data.projectId)));
+
+    return { id: data.stackId };
   });
 
 async function listRailwayEnvironments(railwayProjectId: string) {

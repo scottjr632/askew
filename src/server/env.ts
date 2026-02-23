@@ -8,6 +8,9 @@ const envSchema = z
     RAILWAY_API_KEY: z.string().min(1).optional(),
     RAILWAY_API_TOKEN: z.string().min(1).optional(),
     DATABASE_URL: z.string().min(1),
+    BASIC_AUTH_CREDENTIALS: z.string().min(1).optional(),
+    BASIC_AUTH_USERNAME: z.string().min(1).optional(),
+    BASIC_AUTH_PASSWORD: z.string().min(1).optional(),
   })
   .transform((raw) => ({
     ...raw,

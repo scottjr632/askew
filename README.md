@@ -9,6 +9,17 @@ pnpm install
 pnpm dev
 ```
 
+## Optional Basic Auth
+
+You can protect the app with HTTP Basic Auth by setting credentials in environment variables.
+
+Use either:
+
+- `BASIC_AUTH_CREDENTIALS=username:password`
+- or both `BASIC_AUTH_USERNAME` and `BASIC_AUTH_PASSWORD`
+
+If none of these are set, auth is disabled.
+
 # Building For Production
 
 To build this application for production:

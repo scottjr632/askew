@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ServiceRuntimeList } from '@/components/ServiceRuntimeList';
 import {
   createRailwayProjectForProject,
   getProjectById,
@@ -11,6 +12,7 @@ import {
   createStackForProject,
   deleteStackForProject,
   getRailwayEnvironmentsForProject,
+  getStackRuntimeStatusesForProject,
   getStackPreviewForProject,
   getStacksForProject,
 } from '@/server/server-fns/stacks';
@@ -71,6 +73,7 @@ export const Route = createFileRoute('/projects/$projectId')({
         stacks: [],
         railwayEnvironments: [],
         stackPreview: null,
+        stackRuntimeStatuses: [],
       };
     }
 
@@ -94,13 +97,31 @@ export const Route = createFileRoute('/projects/$projectId')({
       },
     });
 
-    return { project, stacks, railwayEnvironments, stackPreview };
+    const stackRuntimeStatuses = await getStackRuntimeStatusesForProject({
+      data: {
+        projectId,
+      },
+    });
+
+    return {
+      project,
+      stacks,
+      railwayEnvironments,
+      stackPreview,
+      stackRuntimeStatuses,
+    };
   },
   component: ProjectDetailPage,
 });
 
 function ProjectDetailPage() {
-  const { project, stacks, railwayEnvironments, stackPreview } =
+  const {
+    project,
+    stacks,
+    railwayEnvironments,
+    stackPreview,
+    stackRuntimeStatuses,
+  } =
     Route.useLoaderData();
   const stackPreviewError =
     stackPreview && 'error' in stackPreview ? stackPreview.error : null;
@@ -137,6 +158,56 @@ function ProjectDetailPage() {
   const [deleteStackError, setDeleteStackError] = useState<string | null>(null);
   const [isCreateFormOpen, setIsCreateFormOpen] = useState(false);
   const stackProgressTimer = useRef<number | null>(null);
+  const stackStatusPollInFlight = useRef(false);
+  const [liveStackRuntimeStatuses, setLiveStackRuntimeStatuses] =
+    useState(stackRuntimeStatuses);
+  const hasProvisioningStacks = liveStackRuntimeStatuses.some(
+    (stackStatus) => !stackStatus.isSettled,
+  );
+  const stackRuntimeStatusByStackId = new Map(
+    liveStackRuntimeStatuses.map((stackStatus) => [
+      stackStatus.stackId,
+      stackStatus,
+    ]),
+  );
+
+  const pollStackRuntimeStatuses = useCallback(async () => {
+    if (!project || stackStatusPollInFlight.current) {
+      return;
+    }
+
+    stackStatusPollInFlight.current = true;
+    try {
+      const nextStatuses = await getStackRuntimeStatusesForProject({
+        data: {
+          projectId: project.id,
+        },
+      });
+      setLiveStackRuntimeStatuses(nextStatuses);
+    } catch (error) {
+      console.warn('[stack:runtime-status] poll failed', {
+        projectId: project.id,
+        error: getErrorMessage(error),
+      });
+    } finally {
+      stackStatusPollInFlight.current = false;
+    }
+  }, [project?.id]);
+
+  useEffect(() => {
+    if (!hasProvisioningStacks) {
+      return;
+    }
+
+    const intervalId = window.setInterval(() => {
+      void pollStackRuntimeStatuses();
+    }, 4_000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [hasProvisioningStacks, pollStackRuntimeStatuses]);
+
   const effectiveSelectedEnvironmentId =
     selectedEnvironmentId &&
     railwayEnvironments.some(
@@ -199,6 +270,7 @@ function ProjectDetailPage() {
       });
 
       await router.invalidate();
+      await pollStackRuntimeStatuses();
     } catch (error) {
       setCreateRailwayError(getErrorMessage(error));
     } finally {
@@ -249,6 +321,7 @@ function ProjectDetailPage() {
       setRunningStackStepIndex(STACK_CREATION_STEPS.length - 1);
       setIsCreateFormOpen(false);
       await router.invalidate();
+      await pollStackRuntimeStatuses();
     } catch (error) {
       const rawMessage = getErrorMessage(error);
       const stepId = extractStackStepId(rawMessage);
@@ -293,6 +366,7 @@ function ProjectDetailPage() {
         },
       });
       await router.invalidate();
+      await pollStackRuntimeStatuses();
     } catch (error) {
       setDeleteStackError(getErrorMessage(error));
     } finally {
@@ -735,85 +809,105 @@ function ProjectDetailPage() {
                     ) : null}
                     {stacks.length ? (
                       <ul className="divide-y divide-dust-grey-800">
-                        {stacks.map((stack) => (
-                          <li key={stack.id} className="px-5 py-4 space-y-3">
-                            <div className="flex items-start justify-between gap-4">
-                              <div className="min-w-0">
-                                <p className="text-sm font-medium text-dust-grey-100 truncate">
-                                  {stack.name}
-                                </p>
-                                <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                                  <span className="inline-flex items-center rounded-full border border-dust-grey-700 bg-dust-grey-900 px-2 py-0.5 text-[10px] font-medium text-dust-grey-400">
-                                    {stack.environmentMode === 'existing'
-                                      ? 'existing env'
-                                      : 'new env'}
-                                  </span>
-                                  <span className="text-xs text-dust-grey-500 truncate">
-                                    {stack.railwayEnvironmentName ??
-                                      'Unknown environment'}
-                                  </span>
-                                  {stack.agent ? (
-                                    <span className="inline-flex items-center rounded-full bg-dust-grey-800 px-2 py-0.5 text-[10px] font-medium text-dust-grey-500">
-                                      {stack.agent}
+                        {stacks.map((stack) => {
+                          const stackRuntimeStatus =
+                            stackRuntimeStatusByStackId.get(stack.id);
+
+                          return (
+                            <li key={stack.id} className="px-5 py-4 space-y-3">
+                              <div className="flex items-start justify-between gap-4">
+                                <div className="min-w-0">
+                                  <p className="text-sm font-medium text-dust-grey-100 truncate">
+                                    {stack.name}
+                                  </p>
+                                  <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                                    <span className="inline-flex items-center rounded-full border border-dust-grey-700 bg-dust-grey-900 px-2 py-0.5 text-[10px] font-medium text-dust-grey-400">
+                                      {stack.environmentMode === 'existing'
+                                        ? 'existing env'
+                                        : 'new env'}
                                     </span>
+                                    <span className="text-xs text-dust-grey-500 truncate">
+                                      {stack.railwayEnvironmentName ??
+                                        'Unknown environment'}
+                                    </span>
+                                    {stack.agent ? (
+                                      <span className="inline-flex items-center rounded-full bg-dust-grey-800 px-2 py-0.5 text-[10px] font-medium text-dust-grey-500">
+                                        {stack.agent}
+                                      </span>
+                                    ) : null}
+                                    {stack.devService ? (
+                                      <span className="text-[11px] font-mono text-dust-grey-600 truncate">
+                                        {stack.devService}
+                                      </span>
+                                    ) : null}
+                                    {stackRuntimeStatus &&
+                                    !stackRuntimeStatus.isSettled ? (
+                                      <span className="inline-flex items-center gap-1 rounded-full border border-dry-sage-700/60 bg-dry-sage-900/20 px-2 py-0.5 text-[10px] font-medium text-dry-sage-400">
+                                        <LoaderCircle
+                                          size={11}
+                                          className="animate-spin"
+                                        />
+                                        provisioning
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  {project.railwayProjectID &&
+                                  stack.railwayEnvironmentID ? (
+                                    <Button
+                                      asChild
+                                      size="xs"
+                                      variant="outline-dark"
+                                    >
+                                      <a
+                                        href={getRailwayEnvironmentUrl(
+                                          project.railwayProjectID,
+                                          stack.railwayEnvironmentID,
+                                        )}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                      >
+                                        <Train size={13} />
+                                        Environment
+                                      </a>
+                                    </Button>
                                   ) : null}
-                                  {stack.devService ? (
-                                    <span className="text-[11px] font-mono text-dust-grey-600 truncate">
-                                      {stack.devService}
-                                    </span>
+                                  {project.railwayProjectID &&
+                                  stack.railwayEnvironmentID ? (
+                                    <Button
+                                      type="button"
+                                      size="xs"
+                                      variant="destructive"
+                                      disabled={deletingStackId === stack.id}
+                                      onClick={() =>
+                                        onDeleteStack({
+                                          stackId: stack.id,
+                                          stackName: stack.name,
+                                          environmentName:
+                                            stack.railwayEnvironmentName,
+                                        })
+                                      }
+                                    >
+                                      {deletingStackId === stack.id ? (
+                                        <LoaderCircle
+                                          size={13}
+                                          className="animate-spin"
+                                        />
+                                      ) : null}
+                                      Delete
+                                    </Button>
                                   ) : null}
                                 </div>
                               </div>
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                {project.railwayProjectID &&
-                                stack.railwayEnvironmentID ? (
-                                  <Button
-                                    asChild
-                                    size="xs"
-                                    variant="outline-dark"
-                                  >
-                                    <a
-                                      href={getRailwayEnvironmentUrl(
-                                        project.railwayProjectID,
-                                        stack.railwayEnvironmentID,
-                                      )}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                    >
-                                      <Train size={13} />
-                                      Environment
-                                    </a>
-                                  </Button>
-                                ) : null}
-                                {project.railwayProjectID &&
-                                stack.railwayEnvironmentID ? (
-                                  <Button
-                                    type="button"
-                                    size="xs"
-                                    variant="destructive"
-                                    disabled={deletingStackId === stack.id}
-                                    onClick={() =>
-                                      onDeleteStack({
-                                        stackId: stack.id,
-                                        stackName: stack.name,
-                                        environmentName:
-                                          stack.railwayEnvironmentName,
-                                      })
-                                    }
-                                  >
-                                    {deletingStackId === stack.id ? (
-                                      <LoaderCircle
-                                        size={13}
-                                        className="animate-spin"
-                                      />
-                                    ) : null}
-                                    Delete
-                                  </Button>
-                                ) : null}
-                              </div>
-                            </div>
-                          </li>
-                        ))}
+                              {stackRuntimeStatus?.services.length ? (
+                                <ServiceRuntimeList
+                                  services={stackRuntimeStatus.services}
+                                />
+                              ) : null}
+                            </li>
+                          );
+                        })}
                       </ul>
                     ) : (
                       <div className="px-5 py-10 text-center">

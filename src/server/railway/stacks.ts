@@ -1,22 +1,22 @@
 import RelayRuntime from 'relay-runtime';
 import { makeRailwayGraphQLRequest } from './railwayGraphql';
-import type { stacksCreateRailwayEnvironmentMutation } from '../server-fns/__generated__/stacksCreateRailwayEnvironmentMutation.graphql';
+import type { stacksCreateRailwayEnvironmentMutation } from './__generated__/stacksCreateRailwayEnvironmentMutation.graphql';
 import type {
   stacksCreateRailwayServiceMutation,
   stacksCreateRailwayServiceMutation$variables,
-} from '../server-fns/__generated__/stacksCreateRailwayServiceMutation.graphql';
-import type { stacksDeployRailwayServiceMutation } from '../server-fns/__generated__/stacksDeployRailwayServiceMutation.graphql';
-import type { stacksDeleteRailwayEnvironmentMutation } from '../server-fns/__generated__/stacksDeleteRailwayEnvironmentMutation.graphql';
-import type { stacksRailwayEnvironmentDetailsQuery } from '../server-fns/__generated__/stacksRailwayEnvironmentDetailsQuery.graphql';
-import type { stacksRailwayEnvironmentsQuery } from '../server-fns/__generated__/stacksRailwayEnvironmentsQuery.graphql';
-import type { stacksRailwayTemplateQuery } from '../server-fns/__generated__/stacksRailwayTemplateQuery.graphql';
-import type { stacksRailwayWorkspaceForTemplateQuery } from '../server-fns/__generated__/stacksRailwayWorkspaceForTemplateQuery.graphql';
-import type { stacksTemplateDeployV2Mutation } from '../server-fns/__generated__/stacksTemplateDeployV2Mutation.graphql';
+} from './__generated__/stacksCreateRailwayServiceMutation.graphql';
+import type { stacksDeployRailwayServiceMutation } from './__generated__/stacksDeployRailwayServiceMutation.graphql';
+import type { stacksDeleteRailwayEnvironmentMutation } from './__generated__/stacksDeleteRailwayEnvironmentMutation.graphql';
+import type { stacksRailwayEnvironmentDetailsQuery } from './__generated__/stacksRailwayEnvironmentDetailsQuery.graphql';
+import type { stacksRailwayEnvironmentsQuery } from './__generated__/stacksRailwayEnvironmentsQuery.graphql';
+import type { stacksRailwayTemplateQuery } from './__generated__/stacksRailwayTemplateQuery.graphql';
+import type { stacksRailwayWorkspaceForTemplateQuery } from './__generated__/stacksRailwayWorkspaceForTemplateQuery.graphql';
+import type { stacksTemplateDeployV2Mutation } from './__generated__/stacksTemplateDeployV2Mutation.graphql';
 import type {
   stacksUpsertRailwayServiceVariablesMutation,
   stacksUpsertRailwayServiceVariablesMutation$variables,
-} from '../server-fns/__generated__/stacksUpsertRailwayServiceVariablesMutation.graphql';
-import type { stacksUpdateRailwayServiceInstanceMutation } from '../server-fns/__generated__/stacksUpdateRailwayServiceInstanceMutation.graphql';
+} from './__generated__/stacksUpsertRailwayServiceVariablesMutation.graphql';
+import type { stacksUpdateRailwayServiceInstanceMutation } from './__generated__/stacksUpdateRailwayServiceInstanceMutation.graphql';
 import { nullthrows } from '@/lib/utils/nullthrows';
 
 const { graphql } = RelayRuntime;
@@ -53,6 +53,14 @@ const stacksRailwayEnvironmentDetails = graphql`
           node {
             serviceId
             serviceName
+            latestDeployment {
+              id
+              status
+              instances {
+                id
+                status
+              }
+            }
           }
         }
       }
@@ -176,7 +184,22 @@ export async function getRailwayEnvironmentDetails(input: {
     id: data.environment.id,
     name: data.environment.name,
     serviceInstances: data.environment.serviceInstances.edges.map(
-      (edge) => edge.node,
+      (edge) => ({
+        serviceId: edge.node.serviceId,
+        serviceName: edge.node.serviceName,
+        latestDeployment: edge.node.latestDeployment
+          ? {
+              id: edge.node.latestDeployment.id,
+              status: edge.node.latestDeployment.status,
+              instances: edge.node.latestDeployment.instances.map(
+                (instance) => ({
+                  id: instance.id,
+                  status: instance.status,
+                }),
+              ),
+            }
+          : null,
+      }),
     ),
   };
 }

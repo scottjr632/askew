@@ -18,6 +18,7 @@ import {
 import { randomNameSuffix } from '@/lib/utils/randomNameSuffix';
 import { sleep } from '@/lib/utils/sleep';
 import { toErrorMessage } from '@/lib/utils/toErrorMessage';
+import { nullthrows } from '@/lib/utils/nullthrows';
 import { inspectGitHubRepoForAskewStack } from '../askew/stackConfig';
 import type {
   AskewStackRelationship,
@@ -64,6 +65,10 @@ const getStackPreviewForProjectSchema = z.object({
   projectId: z.number().int().positive(),
 });
 
+const getStackRuntimeStatusesForProjectSchema = z.object({
+  projectId: z.number().int().positive(),
+});
+
 const createStackSchema = z
   .object({
     projectId: z.number().int().positive(),
@@ -101,13 +106,7 @@ export const getRailwayEnvironmentsForProject = createServerFn({
 })
   .inputValidator((data: unknown) => getStacksForProjectSchema.parse(data))
   .handler(async ({ data }) => {
-    const project = await db.query.projectsTable.findFirst({
-      where: eq(projectsTable.id, data.projectId),
-    });
-
-    if (!project) {
-      throw new Error(`Project ${data.projectId} not found.`);
-    }
+    const project = await getProjectOrThrow(data.projectId);
 
     if (!project.railwayProjectID) {
       return [];
@@ -126,13 +125,7 @@ export const getStackPreviewForProject = createServerFn({
     getStackPreviewForProjectSchema.parse(data),
   )
   .handler(async ({ data }) => {
-    const project = await db.query.projectsTable.findFirst({
-      where: eq(projectsTable.id, data.projectId),
-    });
-
-    if (!project) {
-      throw new Error(`Project ${data.projectId} not found.`);
-    }
+    const project = await getProjectOrThrow(data.projectId);
 
     if (!project.githubRepo) {
       return null;
@@ -202,6 +195,74 @@ export const getStackPreviewForProject = createServerFn({
     }
   });
 
+export const getStackRuntimeStatusesForProject = createServerFn({
+  method: 'GET',
+})
+  .inputValidator((data: unknown) =>
+    getStackRuntimeStatusesForProjectSchema.parse(data),
+  )
+  .handler(async ({ data }) => {
+    const project = await getProjectOrThrow(data.projectId);
+
+    if (!project.railwayProjectID) {
+      return [];
+    }
+
+    const projectStacks = await db.query.stacks.findMany({
+      where: eq(stacks.projectId, data.projectId),
+      orderBy: (table, { desc }) => [desc(table.id)],
+    });
+
+    const stackStatuses = await Promise.all(
+      projectStacks.map(async (stack) => {
+        if (!stack.railwayEnvironmentID) {
+          return {
+            stackId: stack.id,
+            stackName: stack.name,
+            railwayEnvironmentId: null,
+            services: [],
+            isSettled: true,
+          };
+        }
+
+        const environment = await getRailwayEnvironmentDetails(
+          project.railwayProjectID!,
+          stack.railwayEnvironmentID,
+        );
+
+        const services = environment.serviceInstances.map((instance) => {
+          const containerStatuses =
+            instance.latestDeployment?.instances.map(
+              (deploymentInstance) => deploymentInstance.status,
+            ) ?? [];
+          const deploymentStatus = instance.latestDeployment?.status ?? null;
+          const isStarting =
+            deploymentStatus !== null &&
+            !isTerminalDeploymentStatus(deploymentStatus);
+
+          return {
+            serviceId: instance.serviceId,
+            serviceName: instance.serviceName,
+            deploymentId: instance.latestDeployment?.id ?? null,
+            deploymentStatus,
+            containerStatuses,
+            isStarting,
+          };
+        });
+
+        return {
+          stackId: stack.id,
+          stackName: stack.name,
+          railwayEnvironmentId: stack.railwayEnvironmentID,
+          services,
+          isSettled: services.every((service) => !service.isStarting),
+        };
+      }),
+    );
+
+    return stackStatuses;
+  });
+
 export const createStackForProject = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => createStackSchema.parse(data))
   .handler(async ({ data }) => {
@@ -241,13 +302,7 @@ export const createStackForProject = createServerFn({ method: 'POST' })
       hasEnvironmentId: Boolean(data.environmentId),
       hasDevServiceName: Boolean(data.devServiceName),
     });
-    const project = await db.query.projectsTable.findFirst({
-      where: eq(projectsTable.id, data.projectId),
-    });
-
-    if (!project) {
-      throw new Error(`Project ${data.projectId} not found.`);
-    }
+    const project = await getProjectOrThrow(data.projectId);
 
     if (!project.railwayProjectID) {
       throw new Error(
@@ -506,12 +561,7 @@ export const createStackForProject = createServerFn({ method: 'POST' })
 export const deleteStackForProject = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => deleteStackSchema.parse(data))
   .handler(async ({ data }) => {
-    const project = await db.query.projectsTable.findFirst({
-      where: eq(projectsTable.id, data.projectId),
-    });
-    if (!project) {
-      throw new Error(`Project ${data.projectId} not found.`);
-    }
+    await getProjectOrThrow(data.projectId);
 
     const stack = await db.query.stacks.findFirst({
       where: and(
@@ -538,6 +588,15 @@ export const deleteStackForProject = createServerFn({ method: 'POST' })
 
 async function listRailwayEnvironments(railwayProjectId: string) {
   return listRailwayEnvironmentsForProject(railwayProjectId);
+}
+
+async function getProjectOrThrow(projectId: number) {
+  return nullthrows(
+    await db.query.projectsTable.findFirst({
+      where: eq(projectsTable.id, projectId),
+    }),
+    `Project ${projectId} not found.`,
+  );
 }
 
 async function getRailwayEnvironmentDetails(
@@ -853,6 +912,17 @@ class RailwayTemplateNotFoundError extends Error {
     super(message);
     this.name = 'RailwayTemplateNotFoundError';
   }
+}
+
+function isTerminalDeploymentStatus(status: string) {
+  return (
+    status === 'SUCCESS' ||
+    status === 'FAILED' ||
+    status === 'CRASHED' ||
+    status === 'REMOVED' ||
+    status === 'SKIPPED' ||
+    status === 'SLEEPING'
+  );
 }
 
 async function createManagedRailwayService(input: {

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<64ed1bd972b56bdf3a1b6498b92443b7>>
+ * @generated SignedSource<<b1db98b79b34a556d3f7e1a029f81ae4>>
  * @lightSyntaxTransform
  * @nogrep
  */
@@ -9,6 +9,8 @@
 // @ts-nocheck
 
 import type { ConcreteRequest } from 'relay-runtime';
+export type DeploymentInstanceStatus = "CRASHED" | "CREATED" | "EXITED" | "INITIALIZING" | "REMOVED" | "REMOVING" | "RESTARTING" | "RUNNING" | "SKIPPED" | "STOPPED" | "%future added value";
+export type DeploymentStatus = "BUILDING" | "CRASHED" | "DEPLOYING" | "FAILED" | "INITIALIZING" | "NEEDS_APPROVAL" | "QUEUED" | "REMOVED" | "REMOVING" | "SKIPPED" | "SLEEPING" | "SUCCESS" | "WAITING" | "%future added value";
 export type stacksRailwayEnvironmentDetailsQuery$variables = {
   environmentId: string;
   projectId: string;
@@ -20,6 +22,14 @@ export type stacksRailwayEnvironmentDetailsQuery$data = {
     readonly serviceInstances: {
       readonly edges: ReadonlyArray<{
         readonly node: {
+          readonly latestDeployment: {
+            readonly id: string;
+            readonly instances: ReadonlyArray<{
+              readonly id: string;
+              readonly status: DeploymentInstanceStatus;
+            }>;
+            readonly status: DeploymentStatus;
+          } | null | undefined;
           readonly serviceId: string;
           readonly serviceName: string;
         };
@@ -91,6 +101,39 @@ v6 = {
   "kind": "ScalarField",
   "name": "serviceName",
   "storageKey": null
+},
+v7 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "status",
+  "storageKey": null
+},
+v8 = {
+  "alias": null,
+  "args": null,
+  "concreteType": "Deployment",
+  "kind": "LinkedField",
+  "name": "latestDeployment",
+  "plural": false,
+  "selections": [
+    (v2/*: any*/),
+    (v7/*: any*/),
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "DeploymentDeploymentInstance",
+      "kind": "LinkedField",
+      "name": "instances",
+      "plural": true,
+      "selections": [
+        (v2/*: any*/),
+        (v7/*: any*/)
+      ],
+      "storageKey": null
+    }
+  ],
+  "storageKey": null
 };
 return {
   "fragment": {
@@ -134,7 +177,8 @@ return {
                     "plural": false,
                     "selections": [
                       (v5/*: any*/),
-                      (v6/*: any*/)
+                      (v6/*: any*/),
+                      (v8/*: any*/)
                     ],
                     "storageKey": null
                   }
@@ -193,6 +237,7 @@ return {
                     "selections": [
                       (v5/*: any*/),
                       (v6/*: any*/),
+                      (v8/*: any*/),
                       (v2/*: any*/)
                     ],
                     "storageKey": null
@@ -209,16 +254,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "daff52287fa0e820b7fb133ad5a4bc15",
+    "cacheID": "8b3dee9b06900cc56d06350e7a9548de",
     "id": null,
     "metadata": {},
     "name": "stacksRailwayEnvironmentDetailsQuery",
     "operationKind": "query",
-    "text": "query stacksRailwayEnvironmentDetailsQuery(\n  $environmentId: String!\n  $projectId: String!\n) {\n  environment(id: $environmentId, projectId: $projectId) {\n    id\n    name\n    serviceInstances(first: 100) {\n      edges {\n        node {\n          serviceId\n          serviceName\n          id\n        }\n      }\n    }\n  }\n}\n"
+    "text": "query stacksRailwayEnvironmentDetailsQuery(\n  $environmentId: String!\n  $projectId: String!\n) {\n  environment(id: $environmentId, projectId: $projectId) {\n    id\n    name\n    serviceInstances(first: 100) {\n      edges {\n        node {\n          serviceId\n          serviceName\n          latestDeployment {\n            id\n            status\n            instances {\n              id\n              status\n            }\n          }\n          id\n        }\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "77863aafa9d3b2e3125203c51232e48f";
+(node as any).hash = "6d53b604e2880eeb2ef90f2f5e2e61a1";
 
 export default node;

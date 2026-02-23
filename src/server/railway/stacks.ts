@@ -11,6 +11,7 @@ import type { stacksRailwayEnvironmentDetailsQuery } from './__generated__/stack
 import type { stacksRailwayEnvironmentsQuery } from './__generated__/stacksRailwayEnvironmentsQuery.graphql';
 import type { stacksRailwayTemplateQuery } from './__generated__/stacksRailwayTemplateQuery.graphql';
 import type { stacksRailwayWorkspaceForTemplateQuery } from './__generated__/stacksRailwayWorkspaceForTemplateQuery.graphql';
+import type { stacksServiceDomainCreateMutation } from './__generated__/stacksServiceDomainCreateMutation.graphql';
 import type { stacksTemplateDeployV2Mutation } from './__generated__/stacksTemplateDeployV2Mutation.graphql';
 import type {
   stacksUpsertRailwayServiceVariablesMutation,
@@ -53,9 +54,17 @@ const stacksRailwayEnvironmentDetails = graphql`
           node {
             serviceId
             serviceName
+            upstreamUrl
+            domains {
+              serviceDomains {
+                domain
+                syncStatus
+              }
+            }
             latestDeployment {
               id
               status
+              url
               instances {
                 id
                 status
@@ -151,6 +160,19 @@ const stacksTemplateDeployV2 = graphql`
   }
 `;
 
+const stacksServiceDomainCreate = graphql`
+  mutation stacksServiceDomainCreateMutation($input: ServiceDomainCreateInput!) {
+    serviceDomainCreate(input: $input) {
+      id
+      domain
+      syncStatus
+      serviceId
+      environmentId
+      targetPort
+    }
+  }
+`;
+
 export async function deleteRailwayEnvironment(id: string) {
   return await makeRailwayGraphQLRequest<stacksDeleteRailwayEnvironmentMutation>(
     stacksDeleteRailwayEnvironment,
@@ -187,10 +209,16 @@ export async function getRailwayEnvironmentDetails(input: {
       (edge) => ({
         serviceId: edge.node.serviceId,
         serviceName: edge.node.serviceName,
+        upstreamUrl: edge.node.upstreamUrl,
+        serviceDomains: edge.node.domains.serviceDomains.map((domain) => ({
+          domain: domain.domain,
+          syncStatus: domain.syncStatus,
+        })),
         latestDeployment: edge.node.latestDeployment
           ? {
               id: edge.node.latestDeployment.id,
               status: edge.node.latestDeployment.status,
+              url: edge.node.latestDeployment.url,
               instances: edge.node.latestDeployment.instances.map(
                 (instance) => ({
                   id: instance.id,
@@ -202,6 +230,25 @@ export async function getRailwayEnvironmentDetails(input: {
       }),
     ),
   };
+}
+
+export async function createRailwayServiceDomain(input: {
+  environmentId: string;
+  serviceId: string;
+  targetPort?: number;
+}) {
+  const data = await makeRailwayGraphQLRequest<stacksServiceDomainCreateMutation>(
+    stacksServiceDomainCreate,
+    {
+      input: {
+        environmentId: input.environmentId,
+        serviceId: input.serviceId,
+        targetPort: input.targetPort,
+      },
+    },
+  );
+
+  return data.serviceDomainCreate;
 }
 
 export async function createRailwayEnvironment(input: {

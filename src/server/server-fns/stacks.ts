@@ -29,6 +29,7 @@ import { projectsTable, stacks } from '../db/schema';
 import {
   createRailwayEnvironment as createRailwayEnvironmentRequest,
   createRailwayService as createRailwayServiceRequest,
+  createRailwayServiceDomain as createRailwayServiceDomainRequest,
   deleteRailwayEnvironment,
   deployRailwayService as deployRailwayServiceRequest,
   getRailwayEnvironmentDetails as getRailwayEnvironmentDetailsRequest,
@@ -88,6 +89,11 @@ const createStackSchema = z
   });
 
 const deleteStackSchema = z.object({
+  projectId: z.number().int().positive(),
+  stackId: z.number().int().positive(),
+});
+
+const createDevServerPublicDomainSchema = z.object({
   projectId: z.number().int().positive(),
   stackId: z.number().int().positive(),
 });
@@ -207,6 +213,7 @@ export const getStackRuntimeStatusesForProject = createServerFn({
     if (!project.railwayProjectID) {
       return [];
     }
+    const railwayProjectId = project.railwayProjectID;
 
     const projectStacks = await db.query.stacks.findMany({
       where: eq(stacks.projectId, data.projectId),
@@ -226,7 +233,7 @@ export const getStackRuntimeStatusesForProject = createServerFn({
         }
 
         const environment = await getRailwayEnvironmentDetails(
-          project.railwayProjectID!,
+          railwayProjectId,
           stack.railwayEnvironmentID,
         );
 
@@ -245,16 +252,40 @@ export const getStackRuntimeStatusesForProject = createServerFn({
             serviceName: instance.serviceName,
             deploymentId: instance.latestDeployment?.id ?? null,
             deploymentStatus,
+            deploymentUrl: instance.latestDeployment?.url ?? null,
+            upstreamUrl: instance.upstreamUrl ?? null,
+            serviceDomains: instance.serviceDomains,
             containerStatuses,
             isStarting,
           };
         });
+
+        const devServer = services.find(
+          (service) => service.serviceId === stack.railwayDevServiceID,
+        );
+        const activeDevServerDomain = devServer?.serviceDomains.find(
+          (domain) => domain.syncStatus === 'ACTIVE',
+        )?.domain;
 
         return {
           stackId: stack.id,
           stackName: stack.name,
           railwayEnvironmentId: stack.railwayEnvironmentID,
           services,
+          devServer: devServer
+            ? {
+                serviceId: devServer.serviceId,
+                serviceName: devServer.serviceName,
+                deploymentStatus: devServer.deploymentStatus,
+                connectionUrl:
+                  (activeDevServerDomain
+                    ? `https://${activeDevServerDomain}`
+                    : null) ??
+                  devServer.upstreamUrl ??
+                  devServer.deploymentUrl ??
+                  null,
+              }
+            : null,
           isSettled: services.every((service) => !service.isStarting),
         };
       }),
@@ -558,6 +589,65 @@ export const createStackForProject = createServerFn({ method: 'POST' })
     return stack;
   });
 
+export const createDevServerPublicDomainForStack = createServerFn({
+  method: 'POST',
+})
+  .inputValidator((data: unknown) => createDevServerPublicDomainSchema.parse(data))
+  .handler(async ({ data }) => {
+    const project = await getProjectOrThrow(data.projectId);
+    if (!project.railwayProjectID) {
+      throw new Error('This project does not have a Railway project attached yet.');
+    }
+
+    const stack = await db.query.stacks.findFirst({
+      where: and(
+        eq(stacks.id, data.stackId),
+        eq(stacks.projectId, data.projectId),
+      ),
+    });
+    if (!stack) {
+      throw new Error(`Stack ${data.stackId} not found.`);
+    }
+    if (!stack.railwayEnvironmentID || !stack.railwayDevServiceID) {
+      throw new Error(
+        'Stack is missing Railway environment or dev service metadata.',
+      );
+    }
+
+    const environment = await getRailwayEnvironmentDetails(
+      project.railwayProjectID,
+      stack.railwayEnvironmentID,
+    );
+    const devService = environment.serviceInstances.find(
+      (instance) => instance.serviceId === stack.railwayDevServiceID,
+    );
+    if (!devService) {
+      throw new Error('Dev service was not found in the stack environment.');
+    }
+
+    const existingServiceDomain = devService.serviceDomains.find(
+      (domain) => domain.syncStatus === 'ACTIVE' || domain.syncStatus === 'CREATING',
+    );
+    if (existingServiceDomain) {
+      return {
+        domain: existingServiceDomain.domain,
+        syncStatus: existingServiceDomain.syncStatus,
+        url: `https://${existingServiceDomain.domain}`,
+      };
+    }
+
+    const created = await createRailwayServiceDomain({
+      environmentId: stack.railwayEnvironmentID,
+      serviceId: stack.railwayDevServiceID,
+    });
+
+    return {
+      domain: created.domain,
+      syncStatus: created.syncStatus,
+      url: `https://${created.domain}`,
+    };
+  });
+
 export const deleteStackForProject = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => deleteStackSchema.parse(data))
   .handler(async ({ data }) => {
@@ -615,6 +705,14 @@ async function createRailwayEnvironment(railwayProjectId: string) {
     projectId: railwayProjectId,
     name,
   });
+}
+
+async function createRailwayServiceDomain(input: {
+  environmentId: string;
+  serviceId: string;
+  targetPort?: number;
+}) {
+  return createRailwayServiceDomainRequest(input);
 }
 
 async function createRailwayService(input: {

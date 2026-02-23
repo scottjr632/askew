@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { LoaderCircle } from 'lucide-react';
 
 export interface StackRuntimeServiceStatus {
   serviceId: string;
@@ -14,110 +15,92 @@ export function ServiceRuntimeList({
 }: {
   services: StackRuntimeServiceStatus[];
 }) {
+  if (!services.length) {
+    return null;
+  }
+
   return (
-    <div className="rounded-md border border-dust-grey-800 bg-dust-grey-900/50 divide-y divide-dust-grey-800">
-      {services.map((service) => (
-        <div key={service.serviceId} className="px-3 py-2.5 space-y-2">
-          <div className="flex items-center justify-between gap-3">
-            <span className="font-mono text-xs text-dust-grey-200 truncate">
-              {service.serviceName}
-            </span>
-            <DeploymentStatusPill status={service.deploymentStatus} />
-          </div>
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {service.containerStatuses.length ? (
-              service.containerStatuses.map((status, index) => (
-                <ContainerStatusPill
-                  key={`${service.serviceId}-${index}-${status}`}
-                  status={status}
-                />
-              ))
-            ) : (
-              <span className="text-[11px] text-dust-grey-600">
-                Waiting for container instances
-              </span>
-            )}
-          </div>
-        </div>
-      ))}
+    <div className="rounded-md border border-dust-grey-800 bg-dust-grey-900/50 overflow-hidden">
+      <div className="px-3 py-2 border-b border-dust-grey-800">
+        <p className="text-[10px] font-medium uppercase tracking-wide text-dust-grey-600">
+          Services
+        </p>
+      </div>
+      <ul className="divide-y divide-dust-grey-800/60">
+        {services.map((service) => (
+          <ServiceRow key={service.serviceId} service={service} />
+        ))}
+      </ul>
     </div>
   );
 }
 
-function DeploymentStatusPill({ status }: { status: string | null }) {
-  if (!status) {
-    return (
-      <span className="inline-flex items-center rounded-full border border-dust-grey-700 bg-dust-grey-900 px-2 py-0.5 text-[10px] font-medium text-dust-grey-500">
-        no deployment
+function ServiceRow({ service }: { service: StackRuntimeServiceStatus }) {
+  const deploymentStatus = service.deploymentStatus;
+  const tone = deploymentStatus ? getStatusTone(deploymentStatus) : 'neutral';
+  const isActive = tone === 'active';
+
+  return (
+    <li className="flex items-center gap-3 px-3 py-2">
+      <StatusDot tone={tone} animate={isActive} />
+      <span className="font-mono text-xs text-dust-grey-200 truncate min-w-0 flex-1">
+        {service.serviceName}
       </span>
-    );
-  }
-
-  const tone = getStatusTone(status);
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide',
-        tone.borderClassName,
-        tone.backgroundClassName,
-        tone.textClassName,
-      )}
-    >
-      {status.toLowerCase()}
-    </span>
+      <div className="flex items-center gap-2 shrink-0">
+        {isActive ? (
+          <LoaderCircle size={11} className="animate-spin text-dry-sage-400" />
+        ) : null}
+        <span
+          className={cn(
+            'text-[10px] font-medium uppercase tracking-wide',
+            tone === 'success' && 'text-fern-400',
+            tone === 'failure' && 'text-rose-300',
+            tone === 'active' && 'text-dry-sage-400',
+            tone === 'neutral' && 'text-dust-grey-500',
+          )}
+        >
+          {deploymentStatus ? formatStatus(deploymentStatus) : 'pending'}
+        </span>
+      </div>
+    </li>
   );
 }
 
-function ContainerStatusPill({ status }: { status: string }) {
-  const tone = getStatusTone(status);
+type StatusTone = 'success' | 'failure' | 'active' | 'neutral';
+
+function StatusDot({ tone, animate }: { tone: StatusTone; animate?: boolean }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide',
-        tone.borderClassName,
-        tone.backgroundClassName,
-        tone.textClassName,
+        'shrink-0 w-1.5 h-1.5 rounded-full',
+        tone === 'success' && 'bg-fern-400',
+        tone === 'failure' && 'bg-rose-400',
+        tone === 'active' && 'bg-dry-sage-400',
+        tone === 'neutral' && 'bg-dust-grey-600',
+        animate && 'animate-pulse',
       )}
-    >
-      {status.toLowerCase()}
-    </span>
+    />
   );
 }
 
-function getStatusTone(status: string): {
-  borderClassName: string;
-  backgroundClassName: string;
-  textClassName: string;
-} {
+function getStatusTone(status: string): StatusTone {
   if (isSuccessStatus(status)) {
-    return {
-      borderClassName: 'border-fern-700/60',
-      backgroundClassName: 'bg-fern-900/20',
-      textClassName: 'text-fern-400',
-    };
+    return 'success';
   }
 
   if (isFailureStatus(status)) {
-    return {
-      borderClassName: 'border-rose-900/50',
-      backgroundClassName: 'bg-rose-950/30',
-      textClassName: 'text-rose-300',
-    };
+    return 'failure';
   }
 
   if (isActiveStatus(status)) {
-    return {
-      borderClassName: 'border-dry-sage-700/60',
-      backgroundClassName: 'bg-dry-sage-900/20',
-      textClassName: 'text-dry-sage-400',
-    };
+    return 'active';
   }
 
-  return {
-    borderClassName: 'border-dust-grey-700',
-    backgroundClassName: 'bg-dust-grey-900',
-    textClassName: 'text-dust-grey-500',
-  };
+  return 'neutral';
+}
+
+function formatStatus(status: string) {
+  return status.toLowerCase().replace(/_/g, ' ');
 }
 
 function isSuccessStatus(status: string) {

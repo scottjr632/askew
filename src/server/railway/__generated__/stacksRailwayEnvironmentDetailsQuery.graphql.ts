@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<b1db98b79b34a556d3f7e1a029f81ae4>>
+ * @generated SignedSource<<f66591c4501e523a9edae43aa7449665>>
  * @lightSyntaxTransform
  * @nogrep
  */
@@ -11,6 +11,7 @@
 import type { ConcreteRequest } from 'relay-runtime';
 export type DeploymentInstanceStatus = "CRASHED" | "CREATED" | "EXITED" | "INITIALIZING" | "REMOVED" | "REMOVING" | "RESTARTING" | "RUNNING" | "SKIPPED" | "STOPPED" | "%future added value";
 export type DeploymentStatus = "BUILDING" | "CRASHED" | "DEPLOYING" | "FAILED" | "INITIALIZING" | "NEEDS_APPROVAL" | "QUEUED" | "REMOVED" | "REMOVING" | "SKIPPED" | "SLEEPING" | "SUCCESS" | "WAITING" | "%future added value";
+export type ServiceDomainSyncStatus = "ACTIVE" | "CREATING" | "DELETED" | "DELETING" | "UNSPECIFIED" | "UPDATING" | "%future added value";
 export type stacksRailwayEnvironmentDetailsQuery$variables = {
   environmentId: string;
   projectId: string;
@@ -22,6 +23,12 @@ export type stacksRailwayEnvironmentDetailsQuery$data = {
     readonly serviceInstances: {
       readonly edges: ReadonlyArray<{
         readonly node: {
+          readonly domains: {
+            readonly serviceDomains: ReadonlyArray<{
+              readonly domain: string;
+              readonly syncStatus: ServiceDomainSyncStatus;
+            }>;
+          };
           readonly latestDeployment: {
             readonly id: string;
             readonly instances: ReadonlyArray<{
@@ -29,9 +36,11 @@ export type stacksRailwayEnvironmentDetailsQuery$data = {
               readonly status: DeploymentInstanceStatus;
             }>;
             readonly status: DeploymentStatus;
+            readonly url: string | null | undefined;
           } | null | undefined;
           readonly serviceId: string;
           readonly serviceName: string;
+          readonly upstreamUrl: string | null | undefined;
         };
       }>;
     };
@@ -106,10 +115,31 @@ v7 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "status",
+  "name": "upstreamUrl",
   "storageKey": null
 },
 v8 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "domain",
+  "storageKey": null
+},
+v9 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "syncStatus",
+  "storageKey": null
+},
+v10 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "status",
+  "storageKey": null
+},
+v11 = {
   "alias": null,
   "args": null,
   "concreteType": "Deployment",
@@ -118,7 +148,14 @@ v8 = {
   "plural": false,
   "selections": [
     (v2/*: any*/),
-    (v7/*: any*/),
+    (v10/*: any*/),
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "url",
+      "storageKey": null
+    },
     {
       "alias": null,
       "args": null,
@@ -128,7 +165,7 @@ v8 = {
       "plural": true,
       "selections": [
         (v2/*: any*/),
-        (v7/*: any*/)
+        (v10/*: any*/)
       ],
       "storageKey": null
     }
@@ -178,7 +215,32 @@ return {
                     "selections": [
                       (v5/*: any*/),
                       (v6/*: any*/),
-                      (v8/*: any*/)
+                      (v7/*: any*/),
+                      {
+                        "alias": null,
+                        "args": null,
+                        "concreteType": "AllDomains",
+                        "kind": "LinkedField",
+                        "name": "domains",
+                        "plural": false,
+                        "selections": [
+                          {
+                            "alias": null,
+                            "args": null,
+                            "concreteType": "ServiceDomain",
+                            "kind": "LinkedField",
+                            "name": "serviceDomains",
+                            "plural": true,
+                            "selections": [
+                              (v8/*: any*/),
+                              (v9/*: any*/)
+                            ],
+                            "storageKey": null
+                          }
+                        ],
+                        "storageKey": null
+                      },
+                      (v11/*: any*/)
                     ],
                     "storageKey": null
                   }
@@ -237,7 +299,33 @@ return {
                     "selections": [
                       (v5/*: any*/),
                       (v6/*: any*/),
-                      (v8/*: any*/),
+                      (v7/*: any*/),
+                      {
+                        "alias": null,
+                        "args": null,
+                        "concreteType": "AllDomains",
+                        "kind": "LinkedField",
+                        "name": "domains",
+                        "plural": false,
+                        "selections": [
+                          {
+                            "alias": null,
+                            "args": null,
+                            "concreteType": "ServiceDomain",
+                            "kind": "LinkedField",
+                            "name": "serviceDomains",
+                            "plural": true,
+                            "selections": [
+                              (v8/*: any*/),
+                              (v9/*: any*/),
+                              (v2/*: any*/)
+                            ],
+                            "storageKey": null
+                          }
+                        ],
+                        "storageKey": null
+                      },
+                      (v11/*: any*/),
                       (v2/*: any*/)
                     ],
                     "storageKey": null
@@ -254,16 +342,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "8b3dee9b06900cc56d06350e7a9548de",
+    "cacheID": "d727c142839eb11471f0f9b7afef4a44",
     "id": null,
     "metadata": {},
     "name": "stacksRailwayEnvironmentDetailsQuery",
     "operationKind": "query",
-    "text": "query stacksRailwayEnvironmentDetailsQuery(\n  $environmentId: String!\n  $projectId: String!\n) {\n  environment(id: $environmentId, projectId: $projectId) {\n    id\n    name\n    serviceInstances(first: 100) {\n      edges {\n        node {\n          serviceId\n          serviceName\n          latestDeployment {\n            id\n            status\n            instances {\n              id\n              status\n            }\n          }\n          id\n        }\n      }\n    }\n  }\n}\n"
+    "text": "query stacksRailwayEnvironmentDetailsQuery(\n  $environmentId: String!\n  $projectId: String!\n) {\n  environment(id: $environmentId, projectId: $projectId) {\n    id\n    name\n    serviceInstances(first: 100) {\n      edges {\n        node {\n          serviceId\n          serviceName\n          upstreamUrl\n          domains {\n            serviceDomains {\n              domain\n              syncStatus\n              id\n            }\n          }\n          latestDeployment {\n            id\n            status\n            url\n            instances {\n              id\n              status\n            }\n          }\n          id\n        }\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "6d53b604e2880eeb2ef90f2f5e2e61a1";
+(node as any).hash = "acdab92a6f0a920bd47f268fd0f6d3c7";
 
 export default node;

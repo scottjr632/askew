@@ -14,6 +14,7 @@ import {
   getStackPreviewForProject,
   getStacksForProject,
 } from '@/server/server-fns/stacks';
+import { isNonEmptyArray } from '@/lib/utils/isNonEmptyArray';
 import { cn } from '@/lib/utils';
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import {
@@ -315,7 +316,6 @@ function ProjectDetailPage() {
           <NotFoundState />
         ) : (
           <section className="space-y-8">
-            {/* --- Header --- */}
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs uppercase tracking-wider text-dust-grey-600">
@@ -360,13 +360,12 @@ function ProjectDetailPage() {
               </div>
             </div>
 
-            {/* --- Project details --- */}
             <Card className="border-dust-grey-800 bg-dust-grey-900/40 py-0 shadow-none">
               <CardContent className="p-0 divide-y divide-dust-grey-800">
                 <FieldGroup label="Infrastructure">
                   {project.railwayProjectID ? (
                     <FieldRow label="Railway project">
-                      <span className="font-mono text-sm text-dust-grey-200 truncate block max-w-48">
+                      <span className="font-mono text-sm text-dust-grey-200 truncate block">
                         {project.railwayProjectID}
                       </span>
                     </FieldRow>
@@ -422,7 +421,6 @@ function ProjectDetailPage() {
               </CardContent>
             </Card>
 
-            {/* --- Stacks --- */}
             {project.railwayProjectID ? (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
@@ -431,7 +429,7 @@ function ProjectDetailPage() {
                     <h2 className="text-sm font-medium text-dust-grey-100">
                       Stacks
                     </h2>
-                    {stacks.length > 0 ? (
+                    {isNonEmptyArray(stacks) ? (
                       <span className="text-xs text-dust-grey-600">
                         {stacks.length}
                       </span>

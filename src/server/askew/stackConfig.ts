@@ -1,4 +1,8 @@
 import '@/lib/ensure-server';
+import { isNonEmptyArray } from '@/lib/utils/isNonEmptyArray';
+import { isNonEmptyString } from '@/lib/utils/isNonEmptyString';
+import { parseTomlScalar, stripTomlComments } from '@/lib/utils/toml';
+import { truncateForLogs } from '@/lib/utils/truncateForLogs';
 
 export type AskewStackServiceKind = 'container' | 'managed' | 'dev_server';
 
@@ -189,15 +193,12 @@ async function getAskewStackConfig(
       branch,
       url,
     });
-    const response = await fetch(
-      url,
-      {
-        headers: {
-          Accept: 'text/plain',
-          'User-Agent': 'askew',
-        },
+    const response = await fetch(url, {
+      headers: {
+        Accept: 'text/plain',
+        'User-Agent': 'askew',
       },
-    );
+    });
     logGitHubResponse(traceId, 'getAskewStackConfig', response, {
       repo: parsedRepo.normalizedRepo,
       branch,
@@ -250,14 +251,6 @@ function logGitHubResponse(
   });
 }
 
-function truncateForLogs(value: string, maxLength = 1200) {
-  if (value.length <= maxLength) {
-    return value;
-  }
-
-  return `${value.slice(0, maxLength)}...<truncated>`;
-}
-
 function parseAskewConfig(source: string): ParsedAskewConfig {
   let section = 'root';
   let stackName: string | undefined;
@@ -275,7 +268,7 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
   for (const line of lines) {
     const trimmed = stripTomlComments(line).trim();
 
-    if (!trimmed) {
+    if (!isNonEmptyString(trimmed)) {
       continue;
     }
 
@@ -317,35 +310,43 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
       continue;
     }
 
-    if (section === 'root' && key === 'name' && !stackName) {
+    if (section === 'root' && key === 'name' && !isNonEmptyString(stackName)) {
       stackName = parsedValue;
     }
 
-    if (section === 'stack' && key === 'name' && !stackName) {
+    if (section === 'stack' && key === 'name' && !isNonEmptyString(stackName)) {
       stackName = parsedValue;
     }
 
     if (
       section === 'dev_server' &&
       ['service', 'service_name', 'name', 'service_key'].includes(key) &&
-      !devService
+      !isNonEmptyString(devService)
     ) {
       devService = parsedValue;
       hasDevServerSection = true;
     }
 
-    if (section === 'dev_server' && key === 'agent' && !agent) {
+    if (
+      section === 'dev_server' &&
+      key === 'agent' &&
+      !isNonEmptyString(agent)
+    ) {
       agent = parsedValue;
     }
 
-    if (section === 'dev_server' && key === 'image' && !devServerImage) {
+    if (
+      section === 'dev_server' &&
+      key === 'image' &&
+      !isNonEmptyString(devServerImage)
+    ) {
       devServerImage = parsedValue;
     }
 
     if (
       section === 'dev_server' &&
       (key === 'dockerfile' || key === 'dockerfile_path') &&
-      !devServerDockerfile
+      !isNonEmptyString(devServerDockerfile)
     ) {
       devServerDockerfile = parsedValue;
     }
@@ -356,7 +357,7 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
 
     if (section.startsWith('relationships.')) {
       const sourceService = section.slice('relationships.'.length).trim();
-      if (!sourceService) {
+      if (!isNonEmptyString(sourceService)) {
         throw new Error(
           'askew.stack.toml has an invalid relationships section. Expected [relationships.<service>].',
         );
@@ -383,7 +384,7 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
     (mapped) => mapped.relationships,
   );
 
-  if (!devService) {
+  if (!isNonEmptyString(devService)) {
     const configuredDevService = services.find(
       (service) => service.kind === 'dev_server',
     );
@@ -393,16 +394,16 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
     }
   }
 
-  if (!devService && hasDevServerSection) {
+  if (!isNonEmptyString(devService) && hasDevServerSection) {
     devService = 'dev_server';
   }
 
   const devRuntimeServices = services.filter(hasDevRuntimeMetadata);
-  if (!devService && devRuntimeServices.length > 0) {
+  if (!isNonEmptyString(devService) && isNonEmptyArray(devRuntimeServices)) {
     devService = devRuntimeServices[0].name;
   }
 
-  if (!agent && devService) {
+  if (!isNonEmptyString(agent) && isNonEmptyString(devService)) {
     const matchingService = services.find(
       (service) => service.name === devService,
     );
@@ -411,7 +412,11 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
     }
   }
 
-  if (!devServerImage && !devServerDockerfile && devService) {
+  if (
+    !isNonEmptyString(devServerImage) &&
+    !isNonEmptyString(devServerDockerfile) &&
+    isNonEmptyString(devService)
+  ) {
     const matchingService = services.find(
       (service) => service.name === devService && service.kind === 'container',
     );
@@ -421,13 +426,13 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
     }
   }
 
-  if (!stackName) {
+  if (!isNonEmptyString(stackName)) {
     throw new Error(
       'askew.stack.toml is missing a stack name (expected top-level `name = "..."`).',
     );
   }
 
-  if (!devService) {
+  if (!isNonEmptyString(devService)) {
     throw new Error(
       'askew.stack.toml is missing a dev service definition. Add dev.* runtime metadata to a service in [[services]].',
     );
@@ -452,13 +457,13 @@ function parseRelationshipReference(
   const trimmedTarget = targetEnvVar.trim();
   const trimmedReference = rawReference.trim();
 
-  if (!trimmedTarget) {
+  if (!isNonEmptyString(trimmedTarget)) {
     throw new Error(
       `Relationship for service "${sourceService}" is missing a target variable name.`,
     );
   }
 
-  if (!trimmedReference) {
+  if (!isNonEmptyString(trimmedReference)) {
     throw new Error(
       `Relationship "${sourceService}.${trimmedTarget}" is missing a reference service.`,
     );
@@ -585,7 +590,7 @@ function hasDevRuntimeMetadata(service: AskewStackService) {
 }
 
 function normalizeDevAgent(serviceName: string, agent: string | undefined) {
-  if (!agent) {
+  if (!isNonEmptyString(agent)) {
     return undefined;
   }
 
@@ -600,7 +605,7 @@ function normalizeDevAgent(serviceName: string, agent: string | undefined) {
 }
 
 function inferRootDirectoryFromDockerfile(dockerfile: string | undefined) {
-  if (!dockerfile) {
+  if (!isNonEmptyString(dockerfile)) {
     return undefined;
   }
 
@@ -614,7 +619,7 @@ function inferRootDirectoryFromDockerfile(dockerfile: string | undefined) {
 }
 
 function normalizeRootDirectory(rootDirectory: string | undefined) {
-  if (!rootDirectory) {
+  if (!isNonEmptyString(rootDirectory)) {
     return undefined;
   }
 
@@ -623,7 +628,7 @@ function normalizeRootDirectory(rootDirectory: string | undefined) {
     .trim()
     .replace(/^\.\/+/, '')
     .replace(/\/+$/, '');
-  if (!normalized || normalized === '.') {
+  if (!isNonEmptyString(normalized) || normalized === '.') {
     return undefined;
   }
 
@@ -637,7 +642,7 @@ function parseInlineServiceRelationships(
   const relationships: AskewStackRelationship[] = [];
 
   for (const [key, value] of Object.entries(service)) {
-    if (!value) {
+    if (!isNonEmptyString(value)) {
       continue;
     }
 
@@ -649,7 +654,7 @@ function parseInlineServiceRelationships(
       targetEnvVar = key.slice('relationships.'.length);
     }
 
-    if (!targetEnvVar) {
+    if (!isNonEmptyString(targetEnvVar)) {
       continue;
     }
 
@@ -664,7 +669,7 @@ function parseInlineServiceRelationships(
 function normalizeServiceKind(
   input: string | undefined,
 ): AskewStackServiceKind {
-  if (!input) {
+  if (!isNonEmptyString(input)) {
     return 'container';
   }
 
@@ -673,60 +678,4 @@ function normalizeServiceKind(
   }
 
   throw new Error(`Unknown service kind "${input}" in askew.stack.toml.`);
-}
-
-function parseTomlScalar(rawValue: string) {
-  const value = rawValue.trim();
-
-  if (value.startsWith('"') && value.endsWith('"')) {
-    try {
-      return JSON.parse(value);
-    } catch {
-      return value.slice(1, -1);
-    }
-  }
-
-  if (value.startsWith("'") && value.endsWith("'")) {
-    return value.slice(1, -1);
-  }
-
-  if (value === 'true') {
-    return true;
-  }
-
-  if (value === 'false') {
-    return false;
-  }
-
-  return value;
-}
-
-function stripTomlComments(line: string) {
-  let inSingleQuote = false;
-  let inDoubleQuote = false;
-  let escaped = false;
-  let result = '';
-
-  for (const char of line) {
-    if (char === '#' && !inSingleQuote && !inDoubleQuote) {
-      break;
-    }
-
-    result += char;
-
-    if (char === "'" && !inDoubleQuote && !escaped) {
-      inSingleQuote = !inSingleQuote;
-    } else if (char === '"' && !inSingleQuote && !escaped) {
-      inDoubleQuote = !inDoubleQuote;
-    }
-
-    if (char === '\\' && inDoubleQuote && !escaped) {
-      escaped = true;
-      continue;
-    }
-
-    escaped = false;
-  }
-
-  return result;
 }

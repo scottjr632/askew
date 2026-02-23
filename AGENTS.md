@@ -17,3 +17,4 @@
 
 - don't use `as` to cast types. Always try to use the actual type instead. Use `satisfies` instead of `as` where applicable to help narrow the type. One caveat to this is that `as const` is prefered for constant or literal types.
 - don't set state in a `useEffect`
+- don't add JSX section marker comments in TSX files (for example `{/* Header */}` or `{/* --- Stacks --- */}`).

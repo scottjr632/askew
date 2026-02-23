@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { isNonEmptyString } from '@/lib/utils/isNonEmptyString';
 import { cn } from '@/lib/utils';
 
 interface CreateProjectPanelProps {
@@ -36,7 +37,10 @@ export default function CreateProjectPanel({
     }
 
     const suggestedName = getRepoName(githubRepo);
-    if (suggestedName && (!nameWasEdited || !name.trim())) {
+    if (
+      isNonEmptyString(suggestedName) &&
+      (!nameWasEdited || !isNonEmptyString(name.trim()))
+    ) {
       setName(suggestedName);
     }
   }, [githubRepo, nameWasEdited, name, open]);
@@ -47,7 +51,7 @@ export default function CreateProjectPanel({
     }
 
     const repoInput = githubRepo.trim();
-    if (!repoInput) {
+    if (!isNonEmptyString(repoInput)) {
       setInspection(null);
       setInspectError(null);
       setIsInspecting(false);
@@ -152,7 +156,6 @@ export default function CreateProjectPanel({
 
   return (
     <Card className="mb-6 border-dust-grey-800 bg-dust-grey-900/40 shadow-none overflow-hidden py-0">
-      {/* Header */}
       <div className="flex items-center gap-3 border-b border-dust-grey-800 px-6 py-4">
         <div className="flex h-8 w-8 items-center justify-center rounded-md bg-pine-teal-900/60 text-pine-teal-400">
           <Github size={16} />
@@ -169,7 +172,6 @@ export default function CreateProjectPanel({
 
       <CardContent className="px-6 py-5">
         <form className="space-y-5" onSubmit={onSubmit}>
-          {/* User-input fields */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label
@@ -207,7 +209,6 @@ export default function CreateProjectPanel({
             </div>
           </div>
 
-          {/* Detected / inspecting section */}
           {showDetectedSection && (
             <div
               className={cn(
@@ -265,7 +266,6 @@ export default function CreateProjectPanel({
             </div>
           )}
 
-          {/* Error messages */}
           {inspectError && (
             <div className="flex items-center gap-2 rounded-md border border-rose-900/50 bg-rose-950/30 px-4 py-2.5 text-xs text-rose-300">
               <AlertCircle size={13} className="shrink-0" />
@@ -280,7 +280,6 @@ export default function CreateProjectPanel({
             </div>
           )}
 
-          {/* Actions */}
           <div className="flex items-center justify-end gap-2 pt-1">
             <Button
               type="button"
@@ -299,8 +298,8 @@ export default function CreateProjectPanel({
                 isSubmitting ||
                 isInspecting ||
                 !inspection ||
-                !name.trim() ||
-                !githubRepo.trim()
+                !isNonEmptyString(name.trim()) ||
+                !isNonEmptyString(githubRepo.trim())
               }
             >
               {isSubmitting ? (
@@ -338,7 +337,7 @@ function looksLikeGitHubRepo(value: string) {
 
 function getRepoName(githubRepoInput: string) {
   const input = githubRepoInput.trim();
-  if (!input) {
+  if (!isNonEmptyString(input)) {
     return '';
   }
 

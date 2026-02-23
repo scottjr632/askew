@@ -1,7 +1,23 @@
 import { and, eq } from 'drizzle-orm';
 import { createServerFn } from '@tanstack/react-start';
-import RelayRuntime from 'relay-runtime';
+import { isNonEmptyArray } from '@/lib/utils/isNonEmptyArray';
 import { z } from 'zod';
+import {
+  buildSingleServiceSerializedTemplateConfig,
+  chooseDevServiceName,
+  composeDevBuildCommand,
+  composeDevStartCommand,
+  composeStackServiceName,
+  getDevServiceOptions,
+  isDeploymentNotFoundError,
+  isRailwayTemplateNotFoundError,
+  normalizeGithubRepoSource,
+  pickTemplateServiceIdFromTemplate,
+  toRailwayNameFragment,
+} from '@/lib/utils/stacksUtils';
+import { randomNameSuffix } from '@/lib/utils/randomNameSuffix';
+import { sleep } from '@/lib/utils/sleep';
+import { toErrorMessage } from '@/lib/utils/toErrorMessage';
 import { inspectGitHubRepoForAskewStack } from '../askew/stackConfig';
 import type {
   AskewStackRelationship,
@@ -9,26 +25,25 @@ import type {
 } from '../askew/stackConfig';
 import { db } from '../db';
 import { projectsTable, stacks } from '../db/schema';
-import { makeRailwayGraphQLRequest } from '../railway/railwayGraphql';
-import type { stacksCreateRailwayEnvironmentMutation } from './__generated__/stacksCreateRailwayEnvironmentMutation.graphql';
+import {
+  createRailwayEnvironment as createRailwayEnvironmentRequest,
+  createRailwayService as createRailwayServiceRequest,
+  deleteRailwayEnvironment,
+  deployRailwayService as deployRailwayServiceRequest,
+  getRailwayEnvironmentDetails as getRailwayEnvironmentDetailsRequest,
+  getRailwayTemplate as getRailwayTemplateRequest,
+  getRailwayWorkspaceIdForTemplateDeploy,
+  listRailwayEnvironmentsForProject,
+  templateDeployV2,
+  updateRailwayServiceInstance as updateRailwayServiceInstanceRequest,
+  upsertRailwayServiceVariables as upsertRailwayServiceVariablesRequest,
+} from '../railway/stacks';
 import type {
-  stacksCreateRailwayServiceMutation,
   stacksCreateRailwayServiceMutation$variables,
 } from './__generated__/stacksCreateRailwayServiceMutation.graphql';
-import type { stacksDeployRailwayServiceMutation } from './__generated__/stacksDeployRailwayServiceMutation.graphql';
-import type { stacksDeleteRailwayEnvironmentMutation } from './__generated__/stacksDeleteRailwayEnvironmentMutation.graphql';
-import type { stacksRailwayEnvironmentDetailsQuery } from './__generated__/stacksRailwayEnvironmentDetailsQuery.graphql';
-import type { stacksRailwayEnvironmentsQuery } from './__generated__/stacksRailwayEnvironmentsQuery.graphql';
-import type { stacksRailwayTemplateQuery } from './__generated__/stacksRailwayTemplateQuery.graphql';
-import type { stacksRailwayWorkspaceForTemplateQuery } from './__generated__/stacksRailwayWorkspaceForTemplateQuery.graphql';
-import type { stacksTemplateDeployV2Mutation } from './__generated__/stacksTemplateDeployV2Mutation.graphql';
 import type {
-  stacksUpsertRailwayServiceVariablesMutation,
   stacksUpsertRailwayServiceVariablesMutation$variables,
 } from './__generated__/stacksUpsertRailwayServiceVariablesMutation.graphql';
-import type { stacksUpdateRailwayServiceInstanceMutation } from './__generated__/stacksUpdateRailwayServiceInstanceMutation.graphql';
-
-const { graphql } = RelayRuntime;
 
 const STACK_STEP_IDS = [
   'inspect_config',
@@ -40,42 +55,6 @@ const STACK_STEP_IDS = [
 ] as const;
 
 type StackStepId = (typeof STACK_STEP_IDS)[number];
-
-const railwayTemplateQuery = graphql`
-  query stacksRailwayTemplateQuery($code: String, $id: String) {
-    template(code: $code, id: $id) {
-      id
-      code
-      serializedConfig
-    }
-  }
-`;
-
-const stacksTemplateDeployV2 = graphql`
-  mutation stacksTemplateDeployV2Mutation($input: TemplateDeployV2Input!) {
-    templateDeployV2(input: $input) {
-      projectId
-      workflowId
-    }
-  }
-`;
-
-const stacksRailwayWorkspaceForTemplate = graphql`
-  query stacksRailwayWorkspaceForTemplateQuery {
-    me {
-      workspaces {
-        id
-      }
-    }
-  }
-`;
-
-const stacksDeleteRailwayEnvironmentMutation = graphql`
-  mutation stacksDeleteRailwayEnvironmentMutation($id: String!) {
-    environmentDelete(id: $id)
-  }
-`;
-
 
 const getStacksForProjectSchema = z.object({
   projectId: z.number().int().positive(),
@@ -164,7 +143,7 @@ export const getStackPreviewForProject = createServerFn({
         project.githubRepo,
       );
       const devServiceOptions = getDevServiceOptions(stackConfig.services);
-      if (!devServiceOptions.length) {
+      if (!isNonEmptyArray(devServiceOptions)) {
         throw new Error(
           'askew.stack.toml must define at least one dev-capable container service (dev.path, dev.install_command, dev.start_dev_command, or language).',
         );
@@ -288,7 +267,7 @@ export const createStackForProject = createServerFn({ method: 'POST' })
       async () => inspectGitHubRepoForAskewStack(githubRepo),
     );
     const devServiceOptions = getDevServiceOptions(stackConfig.services);
-    if (!devServiceOptions.length) {
+    if (!isNonEmptyArray(devServiceOptions)) {
       throw new Error(
         'askew.stack.toml must define at least one dev-capable container service (dev.path, dev.install_command, dev.start_dev_command, or language).',
       );
@@ -320,10 +299,7 @@ export const createStackForProject = createServerFn({ method: 'POST' })
       async () =>
         data.environmentMode === 'new'
           ? createRailwayEnvironment(railwayProjectId)
-          : getRailwayEnvironmentDetails(
-              railwayProjectId,
-              data.environmentId!,
-            ),
+          : getRailwayEnvironmentDetails(railwayProjectId, data.environmentId!),
     );
     log('info', 'environment:resolved', {
       environmentId: environment.id,
@@ -365,8 +341,14 @@ export const createStackForProject = createServerFn({ method: 'POST' })
               railwayServiceName: matchedServiceName,
               railwayServiceId: existingServiceMatch,
             });
-            railwayServiceIDByLogicalName.set(service.name, existingServiceMatch);
-            railwayServiceNameByLogicalName.set(service.name, matchedServiceName);
+            railwayServiceIDByLogicalName.set(
+              service.name,
+              existingServiceMatch,
+            );
+            railwayServiceNameByLogicalName.set(
+              service.name,
+              matchedServiceName,
+            );
             continue;
           }
 
@@ -389,7 +371,10 @@ export const createStackForProject = createServerFn({ method: 'POST' })
               serviceName: service.name,
               railwayServiceId: createdManagedService.id,
             });
-            railwayServiceIDByLogicalName.set(service.name, createdManagedService.id);
+            railwayServiceIDByLogicalName.set(
+              service.name,
+              createdManagedService.id,
+            );
             railwayServiceNameByLogicalName.set(
               service.name,
               createdManagedService.name,
@@ -419,7 +404,10 @@ export const createStackForProject = createServerFn({ method: 'POST' })
             railwayServiceId: createdService.id,
           });
           railwayServiceIDByLogicalName.set(service.name, createdService.id);
-          railwayServiceNameByLogicalName.set(service.name, createdService.name);
+          railwayServiceNameByLogicalName.set(
+            service.name,
+            createdService.name,
+          );
         }
       },
     );
@@ -526,118 +514,48 @@ export const deleteStackForProject = createServerFn({ method: 'POST' })
     }
 
     const stack = await db.query.stacks.findFirst({
-      where: and(eq(stacks.id, data.stackId), eq(stacks.projectId, data.projectId)),
+      where: and(
+        eq(stacks.id, data.stackId),
+        eq(stacks.projectId, data.projectId),
+      ),
     });
     if (!stack) {
       throw new Error(`Stack ${data.stackId} not found.`);
     }
 
     if (stack.railwayEnvironmentID) {
-      await makeRailwayGraphQLRequest<stacksDeleteRailwayEnvironmentMutation>(
-        stacksDeleteRailwayEnvironmentMutation,
-        {
-          id: stack.railwayEnvironmentID,
-        },
-      );
+      await deleteRailwayEnvironment(stack.railwayEnvironmentID);
     }
 
     await db
       .delete(stacks)
-      .where(and(eq(stacks.id, data.stackId), eq(stacks.projectId, data.projectId)));
+      .where(
+        and(eq(stacks.id, data.stackId), eq(stacks.projectId, data.projectId)),
+      );
 
     return { id: data.stackId };
   });
 
 async function listRailwayEnvironments(railwayProjectId: string) {
-  const data = await makeRailwayGraphQLRequest<stacksRailwayEnvironmentsQuery>(
-    graphql`
-      query stacksRailwayEnvironmentsQuery($projectId: String!) {
-        environments(projectId: $projectId, first: 100) {
-          edges {
-            node {
-              id
-              name
-            }
-          }
-        }
-      }
-    `,
-    {
-      projectId: railwayProjectId,
-    },
-  );
-
-  return data.environments.edges.map((edge) => edge.node);
+  return listRailwayEnvironmentsForProject(railwayProjectId);
 }
 
 async function getRailwayEnvironmentDetails(
   railwayProjectId: string,
   railwayEnvironmentId: string,
 ) {
-  const data =
-    await makeRailwayGraphQLRequest<stacksRailwayEnvironmentDetailsQuery>(
-      graphql`
-        query stacksRailwayEnvironmentDetailsQuery(
-          $environmentId: String!
-          $projectId: String!
-        ) {
-          environment(id: $environmentId, projectId: $projectId) {
-            id
-            name
-            serviceInstances(first: 100) {
-              edges {
-                node {
-                  serviceId
-                  serviceName
-                }
-              }
-            }
-          }
-        }
-      `,
-      {
-        environmentId: railwayEnvironmentId,
-        projectId: railwayProjectId,
-      },
-    );
-
-  return {
-    id: data.environment.id,
-    name: data.environment.name,
-    serviceInstances: data.environment.serviceInstances.edges.map(
-      (edge) => edge.node,
-    ),
-  };
+  return getRailwayEnvironmentDetailsRequest({
+    projectId: railwayProjectId,
+    environmentId: railwayEnvironmentId,
+  });
 }
 
 async function createRailwayEnvironment(railwayProjectId: string) {
   const name = `stack-${randomNameSuffix()}`;
-  const data =
-    await makeRailwayGraphQLRequest<stacksCreateRailwayEnvironmentMutation>(
-      graphql`
-        mutation stacksCreateRailwayEnvironmentMutation(
-          $input: EnvironmentCreateInput!
-        ) {
-          environmentCreate(input: $input) {
-            id
-            name
-          }
-        }
-      `,
-      {
-        input: {
-          name,
-          projectId: railwayProjectId,
-          skipInitialDeploys: true,
-        },
-      },
-    );
-
-  return {
-    id: data.environmentCreate.id,
-    name: data.environmentCreate.name,
-    serviceInstances: [] as Array<{ serviceId: string; serviceName: string }>,
-  };
+  return createRailwayEnvironmentRequest({
+    projectId: railwayProjectId,
+    name,
+  });
 }
 
 async function createRailwayService(input: {
@@ -684,22 +602,9 @@ async function createRailwayService(input: {
     );
   }
 
-  const data =
-    await makeRailwayGraphQLRequest<stacksCreateRailwayServiceMutation>(
-      graphql`
-        mutation stacksCreateRailwayServiceMutation(
-          $input: ServiceCreateInput!
-        ) {
-          serviceCreate(input: $input) {
-            id
-            name
-          }
-        }
-      `,
-      {
-        input: createInput,
-      },
-    );
+  const data = await createRailwayServiceRequest({
+    input: createInput,
+  });
 
   if (
     input.service.kind === 'container' &&
@@ -707,13 +612,13 @@ async function createRailwayService(input: {
   ) {
     await updateRailwayServiceInstance({
       railwayEnvironmentId: input.railwayEnvironmentId,
-      railwayServiceId: data.serviceCreate.id,
+      railwayServiceId: data.id,
       dockerfilePath: input.service.dockerfile,
       rootDirectory: input.service.rootDirectory,
     });
   }
 
-  return data.serviceCreate;
+  return data;
 }
 
 async function createRailwayDevServer(input: {
@@ -784,31 +689,16 @@ async function updateRailwayServiceInstance(input: {
     return;
   }
 
-  await makeRailwayGraphQLRequest<stacksUpdateRailwayServiceInstanceMutation>(
-    graphql`
-      mutation stacksUpdateRailwayServiceInstanceMutation(
-        $environmentId: String!
-        $serviceId: String!
-        $input: ServiceInstanceUpdateInput!
-      ) {
-        serviceInstanceUpdate(
-          environmentId: $environmentId
-          serviceId: $serviceId
-          input: $input
-        )
-      }
-    `,
-    {
-      environmentId: input.railwayEnvironmentId,
-      serviceId: input.railwayServiceId,
-      input: {
-        dockerfilePath: input.dockerfilePath,
-        rootDirectory: input.rootDirectory,
-        buildCommand: input.buildCommand,
-        startCommand: input.startCommand,
-      },
+  await updateRailwayServiceInstanceRequest({
+    environmentId: input.railwayEnvironmentId,
+    serviceId: input.railwayServiceId,
+    input: {
+      dockerfilePath: input.dockerfilePath,
+      rootDirectory: input.rootDirectory,
+      buildCommand: input.buildCommand,
+      startCommand: input.startCommand,
     },
-  );
+  });
 }
 
 async function deployRailwayService(input: {
@@ -821,23 +711,10 @@ async function deployRailwayService(input: {
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
-      await makeRailwayGraphQLRequest<stacksDeployRailwayServiceMutation>(
-        graphql`
-          mutation stacksDeployRailwayServiceMutation(
-            $environmentId: String!
-            $serviceId: String!
-          ) {
-            serviceInstanceDeployV2(
-              environmentId: $environmentId
-              serviceId: $serviceId
-            )
-          }
-        `,
-        {
-          environmentId: input.railwayEnvironmentId,
-          serviceId: input.railwayServiceId,
-        },
-      );
+      await deployRailwayServiceRequest({
+        environmentId: input.railwayEnvironmentId,
+        serviceId: input.railwayServiceId,
+      });
       return;
     } catch (error) {
       const deploymentMissing = isDeploymentNotFoundError(error);
@@ -873,7 +750,7 @@ async function applyServiceRelationships(input: {
   railwayServiceIDByLogicalName: Map<string, string>;
   railwayServiceNameByLogicalName: Map<string, string>;
 }) {
-  if (!input.relationships.length) {
+  if (!isNonEmptyArray(input.relationships)) {
     return;
   }
 
@@ -932,76 +809,9 @@ async function upsertRailwayServiceVariables(input: {
       variables: input.variables,
     };
 
-  await makeRailwayGraphQLRequest<stacksUpsertRailwayServiceVariablesMutation>(
-    graphql`
-      mutation stacksUpsertRailwayServiceVariablesMutation(
-        $input: VariableCollectionUpsertInput!
-      ) {
-        variableCollectionUpsert(input: $input)
-      }
-    `,
-    {
-      input: mutationInput,
-    },
-  );
-}
-
-function randomNameSuffix() {
-  return Math.random().toString(36).slice(2, 8);
-}
-
-function composeStackServiceName(logicalServiceName: string, stackSuffix: string) {
-  const baseName = toRailwayNameFragment(logicalServiceName);
-  const maxSuffixLength = 24;
-  const normalizedSuffix = stackSuffix.slice(0, maxSuffixLength);
-  const maxBaseLength = Math.max(1, 60 - normalizedSuffix.length - 1);
-  const normalizedBase = baseName.slice(0, maxBaseLength);
-  return `${normalizedBase}-${normalizedSuffix}`;
-}
-
-function toRailwayNameFragment(input: string) {
-  const normalized = input
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-
-  return normalized || 'service';
-}
-
-function toErrorMessage(error: unknown) {
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-
-  return 'Unexpected error. Please try again.';
-}
-
-function normalizeGithubRepoSource(repo: string) {
-  const trimmed = repo.trim();
-  const shortMatch = trimmed.match(
-    /^(?<owner>[A-Za-z0-9_.-]+)\/(?<name>[A-Za-z0-9_.-]+)$/,
-  );
-  if (shortMatch?.groups) {
-    return `${shortMatch.groups.owner}/${shortMatch.groups.name.replace(/\.git$/, '')}`;
-  }
-
-  const httpsMatch = trimmed.match(
-    /^https?:\/\/github\.com\/(?<owner>[A-Za-z0-9_.-]+)\/(?<name>[A-Za-z0-9_.-]+)(?:\.git)?(?:\/.*)?$/,
-  );
-  if (httpsMatch?.groups) {
-    return `${httpsMatch.groups.owner}/${httpsMatch.groups.name}`;
-  }
-
-  const sshMatch = trimmed.match(
-    /^git@github\.com:(?<owner>[A-Za-z0-9_.-]+)\/(?<name>[A-Za-z0-9_.-]+)(?:\.git)?$/,
-  );
-  if (sshMatch?.groups) {
-    return `${sshMatch.groups.owner}/${sshMatch.groups.name}`;
-  }
-
-  return trimmed;
+  await upsertRailwayServiceVariablesRequest({
+    input: mutationInput,
+  });
 }
 
 async function findRailwayTemplate(templateIdOrCode: string) {
@@ -1062,18 +872,15 @@ async function createManagedRailwayService(input: {
     serviceName: input.service.name,
   });
 
-  await makeRailwayGraphQLRequest<stacksTemplateDeployV2Mutation>(
-    stacksTemplateDeployV2,
-    {
-      input: {
-        projectId: input.railwayProjectId,
-        environmentId: input.railwayEnvironmentId,
-        templateId: template.id,
-        workspaceId,
-        serializedConfig,
-      },
+  await templateDeployV2({
+    input: {
+      projectId: input.railwayProjectId,
+      environmentId: input.railwayEnvironmentId,
+      templateId: template.id,
+      workspaceId,
+      serializedConfig,
     },
-  );
+  });
 
   return waitForServiceInEnvironmentByName({
     railwayProjectId: input.railwayProjectId,
@@ -1084,22 +891,6 @@ async function createManagedRailwayService(input: {
   });
 }
 
-async function getRailwayWorkspaceIdForTemplateDeploy() {
-  const data =
-    await makeRailwayGraphQLRequest<stacksRailwayWorkspaceForTemplateQuery>(
-      stacksRailwayWorkspaceForTemplate,
-      {},
-    );
-  const workspaceId = data.me.workspaces[0]?.id;
-  if (!workspaceId) {
-    throw new Error(
-      'No Railway workspace available for template deployment. Check token permissions.',
-    );
-  }
-
-  return workspaceId;
-}
-
 async function getRailwayTemplate(input: {
   code: string | null;
   id: string | null;
@@ -1107,14 +898,10 @@ async function getRailwayTemplate(input: {
   lookupValue: string;
 }) {
   try {
-    const response = await makeRailwayGraphQLRequest<stacksRailwayTemplateQuery>(
-      railwayTemplateQuery,
-      {
-        code: input.code,
-        id: input.id,
-      },
-    );
-    return response.template;
+    return await getRailwayTemplateRequest({
+      code: input.code,
+      id: input.id,
+    });
   } catch (error) {
     if (isRailwayTemplateNotFoundError(error)) {
       throw new RailwayTemplateNotFoundError(
@@ -1125,84 +912,6 @@ async function getRailwayTemplate(input: {
       `Failed to fetch Railway template by ${input.lookupType} "${input.lookupValue}": ${toErrorMessage(error)}`,
     );
   }
-}
-
-function pickTemplateServiceIdFromTemplate(
-  serializedConfig: unknown,
-  preferredTemplateServiceId: string | undefined,
-) {
-  const serviceIds = getTemplateServiceIds(serializedConfig);
-  if (
-    preferredTemplateServiceId &&
-    serviceIds.includes(preferredTemplateServiceId)
-  ) {
-    return preferredTemplateServiceId;
-  }
-
-  return serviceIds[0];
-}
-
-function getTemplateServiceIds(serializedConfig: unknown) {
-  if (
-    !serializedConfig ||
-    typeof serializedConfig !== 'object' ||
-    !('services' in serializedConfig)
-  ) {
-    throw new Error('Railway template is missing serializedConfig.services.');
-  }
-
-  const services = serializedConfig.services;
-  if (!services || typeof services !== 'object') {
-    throw new Error('Railway template services are not in the expected format.');
-  }
-
-  const serviceIds = Object.keys(services);
-  if (!serviceIds.length) {
-    throw new Error('Railway template does not contain any services.');
-  }
-
-  return serviceIds;
-}
-
-function buildSingleServiceSerializedTemplateConfig(input: {
-  serializedConfig: unknown;
-  templateServiceId: string;
-  serviceName: string;
-}) {
-  if (!input.serializedConfig || typeof input.serializedConfig !== 'object') {
-    throw new Error('Railway template serialized config is invalid.');
-  }
-
-  const rawConfig = input.serializedConfig as Record<string, unknown>;
-  const rawServices = rawConfig.services;
-  if (!rawServices || typeof rawServices !== 'object') {
-    throw new Error('Railway template serialized config is missing services.');
-  }
-
-  const selectedService = (rawServices as Record<string, unknown>)[
-    input.templateServiceId
-  ];
-  if (!selectedService || typeof selectedService !== 'object') {
-    throw new Error(
-      `Template service "${input.templateServiceId}" was not found in template config.`,
-    );
-  }
-
-  const nextService = {
-    ...(selectedService as Record<string, unknown>),
-    name: input.serviceName,
-  };
-
-  return {
-    ...rawConfig,
-    services: {
-      [input.templateServiceId]: nextService,
-    },
-  };
-}
-
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function waitForServiceInEnvironmentByName(input: {
@@ -1233,98 +942,4 @@ async function waitForServiceInEnvironmentByName(input: {
   throw new Error(
     `Timed out waiting for managed service "${input.expectedServiceName}" to appear in environment.`,
   );
-}
-
-function isRailwayTemplateNotFoundError(error: unknown) {
-  const message = toErrorMessage(error).toLowerCase();
-  return message.includes('template not found');
-}
-
-function isDeploymentNotFoundError(error: unknown) {
-  return toErrorMessage(error).toLowerCase().includes('deployment not found');
-}
-
-function getDevServiceOptions(services: AskewStackService[]) {
-  return services.filter(isDevServiceCandidate).map((service) => {
-    const normalizedAgent = normalizeDevAgent(service.devAgent);
-    if (normalizedAgent !== 'opencode') {
-      throw new Error(
-        `Dev service "${service.name}" uses unsupported dev.agent "${service.devAgent}". Only "opencode" is supported.`,
-      );
-    }
-
-    return {
-      name: service.name,
-      startDevCommand: service.devStartDevCommand!,
-      installCommand: service.devInstallCommand,
-      agent: 'opencode',
-      image: service.image,
-      dockerfile: service.dockerfile,
-      language: service.language,
-    };
-  });
-}
-
-function chooseDevServiceName(
-  options: Array<{ name: string }>,
-  preferredName?: string,
-) {
-  if (!options.length) {
-    throw new Error('No dev services available.');
-  }
-
-  if (
-    preferredName &&
-    options.some((option) => option.name === preferredName)
-  ) {
-    return preferredName;
-  }
-
-  return options[0].name;
-}
-
-function composeDevBuildCommand(
-  _language: string | undefined,
-  devInstallCommand: string | undefined,
-) {
-  const openCodeBootstrap =
-    'curl -fsSL https://raw.githubusercontent.com/opencode-ai/opencode/refs/heads/main/install | bash';
-
-  if (devInstallCommand?.trim()) {
-    return `${openCodeBootstrap} && ${devInstallCommand}`;
-  }
-
-  return openCodeBootstrap;
-}
-
-function composeDevStartCommand(
-  _language: string | undefined,
-  devStartDevCommand: string | undefined,
-) {
-  if (devStartDevCommand?.trim()) {
-    return devStartDevCommand;
-  }
-
-  return 'opencode serve --hostname 0.0.0.0 --port $PORT';
-}
-
-function isDevServiceCandidate(service: AskewStackService) {
-  if (service.kind !== 'container') {
-    return false;
-  }
-
-  return Boolean(
-    service.devPath ||
-    service.devInstallCommand ||
-    service.devStartDevCommand ||
-    service.language,
-  );
-}
-
-function normalizeDevAgent(agent: string | undefined) {
-  if (!agent?.trim()) {
-    return 'opencode';
-  }
-
-  return agent.trim().toLowerCase();
 }

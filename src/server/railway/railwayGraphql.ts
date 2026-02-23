@@ -1,7 +1,9 @@
 import '@/lib/ensure-server';
 import RelayRuntime from 'relay-runtime';
 import type { GraphQLTaggedNode, OperationType } from 'relay-runtime';
+import { truncateForLogs } from '@/lib/utils/truncateForLogs';
 import { env } from '../env';
+import { nullthrows } from '@/lib/utils/nullthrows';
 
 const ENDPOINT = 'https://backboard.railway.com/graphql/v2';
 
@@ -32,13 +34,10 @@ export async function makeRailwayGraphQLRequest<TQuery extends OperationType>(
   variables: TQuery['variables'],
 ): Promise<TQuery['response']> {
   const request = getRequest(query);
-  const queryText = request.params.text;
-
-  if (!queryText) {
-    throw new Error(
-      `Relay request "${request.params.name}" is missing query text and cannot be sent.`,
-    );
-  }
+  const queryText = nullthrows(
+    request.params.text,
+    `Relay request "${request.params.name}" is missing query text and cannot be sent.`,
+  );
 
   return makeRailwayRawGraphQLRequest<TQuery['response'], TQuery['variables']>(
     request.params.name,
@@ -50,11 +49,7 @@ export async function makeRailwayGraphQLRequest<TQuery extends OperationType>(
 async function makeRailwayRawGraphQLRequest<
   TData,
   TVariables extends GraphQLVariables,
->(
-  requestName: string,
-  query: string,
-  variables: TVariables,
-): Promise<TData> {
+>(requestName: string, query: string, variables: TVariables): Promise<TData> {
   if (!env.RAILWAY_API_KEY) {
     throw new Error(
       'Missing Railway API key. Set RAILWAY_API_KEY or RAILWAY_API_TOKEN.',
@@ -120,12 +115,4 @@ async function makeRailwayRawGraphQLRequest<
   });
 
   return payload.data;
-}
-
-function truncateForLogs(value: string, maxLength = 2000) {
-  if (value.length <= maxLength) {
-    return value;
-  }
-
-  return `${value.slice(0, maxLength)}...<truncated>`;
 }

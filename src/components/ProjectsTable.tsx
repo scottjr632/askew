@@ -2,6 +2,7 @@ import type { getProjects } from '@/server/server-fns/projects';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { isNonEmptyArray } from '@/lib/utils/isNonEmptyArray';
 import {
   Table,
   TableBody,
@@ -26,7 +27,7 @@ export default function ProjectsTable({
   return (
     <Await promise={projectsPromise} fallback={<ProjectsTableSkeleton />}>
       {(projects) =>
-        projects.length === 0 ? (
+        !isNonEmptyArray(projects) ? (
           <EmptyState onCreateProjectClick={onCreateProjectClick} />
         ) : (
           <>

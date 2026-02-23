@@ -1,15 +1,12 @@
 import { createServerFn } from '@tanstack/react-start';
 import { eq } from 'drizzle-orm';
-import RelayRuntime from 'relay-runtime';
+import { isNonEmptyArray } from '@/lib/utils/isNonEmptyArray';
+import { isNonEmptyString } from '@/lib/utils/isNonEmptyString';
 import { z } from 'zod';
+import { parseTomlScalar, stripTomlComments } from '@/lib/utils/toml';
 import { db } from '../db';
 import { projectsTable } from '../db/schema';
-import { makeRailwayGraphQLRequest } from '../railway/railwayGraphql';
-import type { projectsCreateRailwayProjectMutation } from './__generated__/projectsCreateRailwayProjectMutation.graphql';
-import type { projectsRailwayWorkspaceQuery } from './__generated__/projectsRailwayWorkspaceQuery.graphql';
-
-// relay uses cjs so we need to import like this
-const { graphql } = RelayRuntime;
+import { createEmptyRailwayProject } from '../railway/projects';
 
 const githubRepoSchema = z.string().trim().min(1).max(255);
 const createProjectSchema = z.object({
@@ -266,7 +263,7 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
   for (const line of lines) {
     const trimmed = stripTomlComments(line).trim();
 
-    if (!trimmed) {
+    if (!isNonEmptyString(trimmed)) {
       continue;
     }
 
@@ -308,24 +305,24 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
       continue;
     }
 
-    if (section === 'root' && key === 'name' && !stackName) {
+    if (section === 'root' && key === 'name' && !isNonEmptyString(stackName)) {
       stackName = parsedValue;
     }
 
-    if (section === 'stack' && key === 'name' && !stackName) {
+    if (section === 'stack' && key === 'name' && !isNonEmptyString(stackName)) {
       stackName = parsedValue;
     }
 
     if (
       section === 'dev_server' &&
       ['service', 'service_name', 'name', 'service_key'].includes(key) &&
-      !devService
+      !isNonEmptyString(devService)
     ) {
       devService = parsedValue;
       hasDevServerSection = true;
     }
 
-    if (section === 'dev_server' && key === 'agent' && !agent) {
+    if (section === 'dev_server' && key === 'agent' && !isNonEmptyString(agent)) {
       agent = parsedValue;
     }
 
@@ -338,7 +335,7 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
     services.push(currentService);
   }
 
-  if (!devService) {
+  if (!isNonEmptyString(devService)) {
     const configuredDevService = services.find(
       (service) => service.kind === 'dev_server',
     );
@@ -354,7 +351,7 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
     }
   }
 
-  if (!devService && hasDevServerSection) {
+  if (!isNonEmptyString(devService) && hasDevServerSection) {
     devService = 'dev_server';
   }
 
@@ -374,11 +371,11 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
     ),
   );
 
-  if (!devService && devRuntimeServices.length) {
+  if (!isNonEmptyString(devService) && isNonEmptyArray(devRuntimeServices)) {
     devService = resolveServiceName(devRuntimeServices[0], 0, 'container');
   }
 
-  if (!agent && devService) {
+  if (!isNonEmptyString(agent) && isNonEmptyString(devService)) {
     const matchingService = services.find((service, index) => {
       const serviceName = resolveServiceName(
         service,
@@ -402,13 +399,13 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
     }
   }
 
-  if (!stackName) {
+  if (!isNonEmptyString(stackName)) {
     throw new Error(
       'askew.stack.toml is missing a stack name (expected top-level `name = "..."`).',
     );
   }
 
-  if (!devService) {
+  if (!isNonEmptyString(devService)) {
     throw new Error(
       'askew.stack.toml is missing a dev service definition. Add dev.* runtime metadata to a service in [[services]].',
     );
@@ -422,7 +419,7 @@ function parseAskewConfig(source: string): ParsedAskewConfig {
 }
 
 function normalizeServiceKind(input: string | undefined) {
-  if (!input) {
+  if (!isNonEmptyString(input)) {
     return 'container';
   }
 
@@ -446,112 +443,4 @@ function resolveServiceName(
     service.key ??
     `${kind}-${index + 1}`
   );
-}
-
-function parseTomlScalar(rawValue: string) {
-  const value = rawValue.trim();
-
-  if (value.startsWith('"') && value.endsWith('"')) {
-    try {
-      return JSON.parse(value);
-    } catch {
-      return value.slice(1, -1);
-    }
-  }
-
-  if (value.startsWith("'") && value.endsWith("'")) {
-    return value.slice(1, -1);
-  }
-
-  if (value === 'true') {
-    return true;
-  }
-
-  if (value === 'false') {
-    return false;
-  }
-
-  return value;
-}
-
-function stripTomlComments(line: string) {
-  let inSingleQuote = false;
-  let inDoubleQuote = false;
-  let escaped = false;
-  let result = '';
-
-  for (const char of line) {
-    if (char === '#' && !inSingleQuote && !inDoubleQuote) {
-      break;
-    }
-
-    result += char;
-
-    if (char === "'" && !inDoubleQuote && !escaped) {
-      inSingleQuote = !inSingleQuote;
-    } else if (char === '"' && !inSingleQuote && !escaped) {
-      inDoubleQuote = !inDoubleQuote;
-    }
-
-    if (char === '\\' && inDoubleQuote && !escaped) {
-      escaped = true;
-      continue;
-    }
-
-    escaped = false;
-  }
-
-  return result;
-}
-
-async function createEmptyRailwayProject(projectName: string) {
-  const workspaceId = await getRailwayWorkspaceId();
-  const data =
-    await makeRailwayGraphQLRequest<projectsCreateRailwayProjectMutation>(
-      graphql`
-        mutation projectsCreateRailwayProjectMutation(
-          $input: ProjectCreateInput!
-        ) {
-          projectCreate(input: $input) {
-            id
-          }
-        }
-      `,
-      {
-        input: {
-          name: projectName,
-          workspaceId,
-        },
-      },
-    );
-
-  if (!data.projectCreate.id) {
-    throw new Error('Railway project creation did not return an ID.');
-  }
-
-  return data.projectCreate.id;
-}
-
-async function getRailwayWorkspaceId() {
-  const data = await makeRailwayGraphQLRequest<projectsRailwayWorkspaceQuery>(
-    graphql`
-      query projectsRailwayWorkspaceQuery {
-        me {
-          workspaces {
-            id
-          }
-        }
-      }
-    `,
-    {},
-  );
-
-  const workspaceId = data.me.workspaces[0]?.id;
-  if (!workspaceId) {
-    throw new Error(
-      'No Railway workspace available for this API key. Check token permissions.',
-    );
-  }
-
-  return workspaceId;
 }

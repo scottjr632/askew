@@ -144,7 +144,7 @@ export const getStackPreviewForProject = createServerFn({
       const devServiceOptions = getDevServiceOptions(stackConfig.services);
       if (!isNonEmptyArray(devServiceOptions)) {
         throw new Error(
-          'askew.stack.toml must define at least one dev-capable container service (dev.path, dev.install_command, dev.start_dev_command, or language).',
+          'askew.stack.toml must define at least one dev-capable container service (dev.path, dev.install_command, dev.start_dev_command, dev.preview_port, or language).',
         );
       }
       const selectedDevServiceName = chooseDevServiceName(
@@ -263,9 +263,16 @@ export const getStackRuntimeStatusesForProject = createServerFn({
         const devServer = services.find(
           (service) => service.serviceId === stack.railwayDevServiceID,
         );
-        const activeDevServerDomain = devServer?.serviceDomains.find(
-          (domain) => domain.syncStatus === 'ACTIVE',
-        )?.domain;
+        const opencodeDomain = devServer
+          ? findBestDomainForTargetPort(devServer.serviceDomains, null)
+          : null;
+        const previewDomain =
+          devServer && stack.devPreviewPort !== null
+            ? findBestDomainForTargetPort(
+                devServer.serviceDomains,
+                stack.devPreviewPort,
+              )
+            : null;
 
         return {
           stackId: stack.id,
@@ -277,13 +284,19 @@ export const getStackRuntimeStatusesForProject = createServerFn({
                 serviceId: devServer.serviceId,
                 serviceName: devServer.serviceName,
                 deploymentStatus: devServer.deploymentStatus,
-                connectionUrl:
-                  (activeDevServerDomain
-                    ? `https://${activeDevServerDomain}`
+                opencodeSyncStatus: opencodeDomain?.syncStatus ?? null,
+                previewSyncStatus: previewDomain?.syncStatus ?? null,
+                previewPort: stack.devPreviewPort ?? null,
+                opencodeUrl:
+                  (opencodeDomain
+                    ? `https://${opencodeDomain.domain}`
                     : null) ??
                   devServer.upstreamUrl ??
                   devServer.deploymentUrl ??
                   null,
+                previewUrl: previewDomain
+                  ? `https://${previewDomain.domain}`
+                  : null,
               }
             : null,
           isSettled: services.every((service) => !service.isStarting),
@@ -355,7 +368,7 @@ export const createStackForProject = createServerFn({ method: 'POST' })
     const devServiceOptions = getDevServiceOptions(stackConfig.services);
     if (!isNonEmptyArray(devServiceOptions)) {
       throw new Error(
-        'askew.stack.toml must define at least one dev-capable container service (dev.path, dev.install_command, dev.start_dev_command, or language).',
+        'askew.stack.toml must define at least one dev-capable container service (dev.path, dev.install_command, dev.start_dev_command, dev.preview_port, or language).',
       );
     }
     const selectedDevServiceName = chooseDevServiceName(
@@ -515,6 +528,7 @@ export const createStackForProject = createServerFn({ method: 'POST' })
           devServerRootDirectory: selectedDevService.rootDirectory,
           devInstallCommand: selectedDevService.devInstallCommand,
           devStartDevCommand: selectedDevService.devStartDevCommand,
+          devPreviewPort: selectedDevService.devPreviewPort,
         });
 
         await upsertRailwayServiceVariables({
@@ -533,6 +547,37 @@ export const createStackForProject = createServerFn({ method: 'POST' })
           railwayEnvironmentId: environment.id,
           railwayServiceId: createdService.id,
         });
+
+        try {
+          await createRailwayServiceDomain({
+            environmentId: environment.id,
+            serviceId: createdService.id,
+          });
+        } catch (error) {
+          console.warn('[stack:create] domain:create:opencode-failed', {
+            railwayServiceId: createdService.id,
+            railwayEnvironmentId: environment.id,
+            error: toErrorMessage(error),
+          });
+        }
+
+        if (selectedDevService.devStartDevCommand?.trim()) {
+          const previewPort = selectedDevService.devPreviewPort ?? 3000;
+          try {
+            await createRailwayServiceDomain({
+              environmentId: environment.id,
+              serviceId: createdService.id,
+              targetPort: previewPort,
+            });
+          } catch (error) {
+            console.warn('[stack:create] domain:create:preview-failed', {
+              railwayServiceId: createdService.id,
+              railwayEnvironmentId: environment.id,
+              previewPort,
+              error: toErrorMessage(error),
+            });
+          }
+        }
         return createdService;
       },
     );
@@ -568,6 +613,10 @@ export const createStackForProject = createServerFn({ method: 'POST' })
           .values({
             name: stackName,
             devService: selectedDevServiceName,
+            devPreviewPort:
+              selectedDevService.devStartDevCommand?.trim()
+                ? (selectedDevService.devPreviewPort ?? 3000)
+                : null,
             agent: 'opencode',
             projectId: project.id,
             railwayEnvironmentID: environment.id,
@@ -592,11 +641,15 @@ export const createStackForProject = createServerFn({ method: 'POST' })
 export const createDevServerPublicDomainForStack = createServerFn({
   method: 'POST',
 })
-  .inputValidator((data: unknown) => createDevServerPublicDomainSchema.parse(data))
+  .inputValidator((data: unknown) =>
+    createDevServerPublicDomainSchema.parse(data),
+  )
   .handler(async ({ data }) => {
     const project = await getProjectOrThrow(data.projectId);
     if (!project.railwayProjectID) {
-      throw new Error('This project does not have a Railway project attached yet.');
+      throw new Error(
+        'This project does not have a Railway project attached yet.',
+      );
     }
 
     const stack = await db.query.stacks.findFirst({
@@ -625,26 +678,25 @@ export const createDevServerPublicDomainForStack = createServerFn({
       throw new Error('Dev service was not found in the stack environment.');
     }
 
-    const existingServiceDomain = devService.serviceDomains.find(
-      (domain) => domain.syncStatus === 'ACTIVE' || domain.syncStatus === 'CREATING',
-    );
-    if (existingServiceDomain) {
-      return {
-        domain: existingServiceDomain.domain,
-        syncStatus: existingServiceDomain.syncStatus,
-        url: `https://${existingServiceDomain.domain}`,
-      };
-    }
-
-    const created = await createRailwayServiceDomain({
+    const opencodeDomain = await ensureServiceDomainForTargetPort({
+      service: devService,
       environmentId: stack.railwayEnvironmentID,
       serviceId: stack.railwayDevServiceID,
+      targetPort: null,
     });
+    const previewDomain =
+      stack.devPreviewPort !== null
+        ? await ensureServiceDomainForTargetPort({
+            service: devService,
+            environmentId: stack.railwayEnvironmentID,
+            serviceId: stack.railwayDevServiceID,
+            targetPort: stack.devPreviewPort,
+          })
+        : null;
 
     return {
-      domain: created.domain,
-      syncStatus: created.syncStatus,
-      url: `https://${created.domain}`,
+      opencode: opencodeDomain,
+      preview: previewDomain,
     };
   });
 
@@ -713,6 +765,88 @@ async function createRailwayServiceDomain(input: {
   targetPort?: number;
 }) {
   return createRailwayServiceDomainRequest(input);
+}
+
+function matchesTargetPort(
+  domainTargetPort: number | null | undefined,
+  expectedTargetPort: number | null,
+) {
+  return (domainTargetPort ?? null) === expectedTargetPort;
+}
+
+function findBestDomainForTargetPort(
+  domains: Array<{
+    domain: string;
+    syncStatus: string;
+    targetPort: number | null | undefined;
+  }>,
+  targetPort: number | null,
+) {
+  const matchingDomains = domains.filter((domain) =>
+    matchesTargetPort(domain.targetPort, targetPort),
+  );
+  if (!isNonEmptyArray(matchingDomains)) {
+    return null;
+  }
+
+  const activeDomain = matchingDomains.find(
+    (domain) => domain.syncStatus === 'ACTIVE',
+  );
+  if (activeDomain) {
+    return activeDomain;
+  }
+
+  const creatingDomain = matchingDomains.find(
+    (domain) => domain.syncStatus === 'CREATING',
+  );
+  if (creatingDomain) {
+    return creatingDomain;
+  }
+
+  return matchingDomains[0];
+}
+
+async function ensureServiceDomainForTargetPort(input: {
+  service: {
+    serviceDomains: Array<{
+      domain: string;
+      syncStatus: string;
+      targetPort: number | null | undefined;
+    }>;
+  };
+  environmentId: string;
+  serviceId: string;
+  targetPort: number | null;
+}) {
+  const existingDomain = findBestDomainForTargetPort(
+    input.service.serviceDomains,
+    input.targetPort,
+  );
+  if (
+    existingDomain &&
+    (existingDomain.syncStatus === 'ACTIVE' ||
+      existingDomain.syncStatus === 'CREATING')
+  ) {
+    return {
+      domain: existingDomain.domain,
+      syncStatus: existingDomain.syncStatus,
+      targetPort: existingDomain.targetPort ?? null,
+      url: `https://${existingDomain.domain}`,
+    };
+  }
+
+  const createdDomain = await createRailwayServiceDomain({
+    environmentId: input.environmentId,
+    serviceId: input.serviceId,
+    targetPort: input.targetPort ?? undefined,
+  });
+
+  return {
+    domain: createdDomain.domain,
+    syncStatus: createdDomain.syncStatus,
+    targetPort: createdDomain.targetPort ?? null,
+    url: `https://${createdDomain.domain}`,
+  };
 }
 
 async function createRailwayService(input: {
@@ -791,6 +925,7 @@ async function createRailwayDevServer(input: {
   devServerRootDirectory?: string;
   devInstallCommand?: string;
   devStartDevCommand?: string;
+  devPreviewPort?: number;
 }) {
   const createdService = await createRailwayService({
     railwayProjectId: input.railwayProjectId,
@@ -815,6 +950,7 @@ async function createRailwayDevServer(input: {
   const startCommand = composeDevStartCommand(
     input.devServiceLanguage,
     input.devStartDevCommand,
+    input.devPreviewPort,
   );
 
   if (buildCommand || startCommand) {

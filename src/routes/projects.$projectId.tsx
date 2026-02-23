@@ -56,6 +56,11 @@ const STACK_CREATION_STEPS: Array<{ id: StackCreationStepId; label: string }> =
     { id: 'persist_stack', label: 'Save stack record' },
   ];
 
+interface StackDomainUrlOverride {
+  opencodeUrl?: string | null;
+  previewUrl?: string | null;
+}
+
 export const Route = createFileRoute('/projects/$projectId')({
   loader: async ({ params }) => {
     const projectId = Number(params.projectId);
@@ -160,7 +165,7 @@ function ProjectDetailPage() {
     number | null
   >(null);
   const [publicDomainUrlOverrides, setPublicDomainUrlOverrides] = useState<
-    Record<number, string>
+    Partial<Record<number, StackDomainUrlOverride>>
   >({});
   const [deleteStackError, setDeleteStackError] = useState<string | null>(null);
   const [isCreateFormOpen, setIsCreateFormOpen] = useState(false);
@@ -397,7 +402,10 @@ function ProjectDetailPage() {
       });
       setPublicDomainUrlOverrides((previous) => ({
         ...previous,
-        [stackId]: createdDomain.url,
+        [stackId]: {
+          opencodeUrl: createdDomain.opencode.url,
+          previewUrl: createdDomain.preview ? createdDomain.preview.url : null,
+        },
       }));
       await pollStackRuntimeStatuses();
     } catch (error) {
@@ -606,6 +614,7 @@ function ProjectDetailPage() {
                                       name={service.name}
                                       startDevCommand={service.startDevCommand}
                                       installCommand={service.installCommand}
+                                      previewPort={service.previewPort}
                                       agent={service.agent}
                                       image={service.image}
                                       dockerfile={service.dockerfile}
@@ -625,6 +634,7 @@ function ProjectDetailPage() {
                               <code>dev.path</code>,{' '}
                               <code>dev.install_command</code>,{' '}
                               <code>dev.start_dev_command</code>, or{' '}
+                              <code>dev.preview_port</code>, or{' '}
                               <code>language</code>) to a container service in
                               askew.stack.toml.
                             </div>
@@ -947,10 +957,16 @@ function ProjectDetailPage() {
                                     <DevServerConnectionCard
                                       devServer={{
                                         ...stackRuntimeStatus.devServer,
-                                        connectionUrl:
-                                          publicDomainUrlOverrides[stack.id] ??
+                                        opencodeUrl:
+                                          publicDomainUrlOverrides[stack.id]
+                                            ?.opencodeUrl ??
                                           stackRuntimeStatus.devServer
-                                            .connectionUrl,
+                                            .opencodeUrl,
+                                        previewUrl:
+                                          publicDomainUrlOverrides[stack.id]
+                                            ?.previewUrl ??
+                                          stackRuntimeStatus.devServer
+                                            .previewUrl,
                                       }}
                                       isCreatingPublicDomain={
                                         publishingDomainStackId === stack.id
@@ -959,6 +975,12 @@ function ProjectDetailPage() {
                                         onCreatePublicDomainForStack(stack.id)
                                       }
                                       railwayEnvironmentUrl={railwayEnvUrl}
+                                      railwaySshCommand={
+                                        project.railwayProjectID &&
+                                        stack.railwayEnvironmentName
+                                          ? `railway ssh --project ${quoteForShell(project.railwayProjectID)} --environment ${quoteForShell(stack.railwayEnvironmentName)} --service ${quoteForShell(stackRuntimeStatus.devServer.serviceName)}`
+                                          : undefined
+                                      }
                                     />
                                   ) : null}
                                   {stackRuntimeStatus.services.length ? (
@@ -1037,6 +1059,7 @@ function DevServiceCard({
   name,
   startDevCommand,
   installCommand,
+  previewPort,
   agent,
   image,
   dockerfile,
@@ -1045,8 +1068,9 @@ function DevServiceCard({
   onClick,
 }: {
   name: string;
-  startDevCommand: string;
+  startDevCommand?: string;
   installCommand?: string;
+  previewPort?: number;
   agent?: string;
   image?: string;
   dockerfile?: string;
@@ -1103,10 +1127,24 @@ function DevServiceCard({
       </div>
       <div className="mt-2 space-y-1">
         <DevServiceDetail
-          label="start"
-          value={startDevCommand}
+          label="opencode"
+          value="opencode serve --hostname 0.0.0.0 --port $PORT"
           selected={selected}
         />
+        {startDevCommand ? (
+          <DevServiceDetail
+            label="app"
+            value={startDevCommand}
+            selected={selected}
+          />
+        ) : null}
+        {previewPort ? (
+          <DevServiceDetail
+            label="preview_port"
+            value={String(previewPort)}
+            selected={selected}
+          />
+        ) : null}
         {installCommand ? (
           <DevServiceDetail
             label="install"
@@ -1303,6 +1341,10 @@ function getErrorMessage(error: unknown) {
   }
 
   return 'Unexpected error. Please try again.';
+}
+
+function quoteForShell(value: string) {
+  return `'${value.replaceAll("'", `'"'"'`)}'`;
 }
 
 function extractStackStepId(message: string): StackCreationStepId | null {

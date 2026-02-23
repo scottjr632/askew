@@ -147,8 +147,9 @@ export function getDevServiceOptions(services: AskewStackService[]) {
 
     return {
       name: service.name,
-      startDevCommand: service.devStartDevCommand!,
+      startDevCommand: service.devStartDevCommand,
       installCommand: service.devInstallCommand,
+      previewPort: service.devPreviewPort,
       agent: 'opencode',
       image: service.image,
       dockerfile: service.dockerfile,
@@ -180,7 +181,7 @@ export function composeDevBuildCommand(
   devInstallCommand: string | undefined,
 ) {
   const openCodeBootstrap =
-    'curl -fsSL https://raw.githubusercontent.com/opencode-ai/opencode/refs/heads/main/install | bash';
+    'curl -fsSL https://opencode.ai/install | bash -s -- --no-modify-path';
 
   if (devInstallCommand?.trim()) {
     return `${openCodeBootstrap} && ${devInstallCommand}`;
@@ -192,12 +193,77 @@ export function composeDevBuildCommand(
 export function composeDevStartCommand(
   _language: string | undefined,
   devStartDevCommand: string | undefined,
+  devPreviewPort?: number,
 ) {
-  if (devStartDevCommand?.trim()) {
-    return devStartDevCommand;
+  const resolveOpenCodeBinaryScript = [
+    'OPENCODE_HOME="${HOME:-/root}"',
+    'OPENCODE_BIN="$(command -v opencode || true)"',
+    'if [ -z "$OPENCODE_BIN" ] && [ -x "$OPENCODE_HOME/.opencode/bin/opencode" ]; then',
+    '  OPENCODE_BIN="$OPENCODE_HOME/.opencode/bin/opencode"',
+    'fi',
+    'if [ -z "$OPENCODE_BIN" ]; then',
+    '  if command -v npm >/dev/null 2>&1; then',
+    '    npm install -g opencode-ai >/tmp/opencode-install.log 2>&1 || {',
+    '      cat /tmp/opencode-install.log >&2',
+    '      exit 1',
+    '    }',
+    '  elif command -v curl >/dev/null 2>&1 && command -v bash >/dev/null 2>&1; then',
+    '    curl -fsSL https://opencode.ai/install | bash -s -- --no-modify-path',
+    '  else',
+    '    echo "opencode is missing and cannot be installed automatically (need npm, or curl+bash)." >&2',
+    '    exit 1',
+    '  fi',
+    '  OPENCODE_BIN="$(command -v opencode || true)"',
+    '  if [ -z "$OPENCODE_BIN" ] && [ -x "$OPENCODE_HOME/.opencode/bin/opencode" ]; then',
+    '    OPENCODE_BIN="$OPENCODE_HOME/.opencode/bin/opencode"',
+    '  fi',
+    'fi',
+    'if [ -z "$OPENCODE_BIN" ]; then',
+    '  echo "opencode binary not found in PATH or $OPENCODE_HOME/.opencode/bin" >&2',
+    '  exit 1',
+    'fi',
+  ].join('\n');
+  const openCodeServeCommand =
+    '"$OPENCODE_BIN" serve --hostname 0.0.0.0 --port "$PORT"';
+  const appStartCommand = devStartDevCommand?.trim();
+  if (!appStartCommand) {
+    const openCodeOnlyScript = `${resolveOpenCodeBinaryScript}\nexec ${openCodeServeCommand}`;
+    return `sh -lc '${escapeForSingleQuotes(openCodeOnlyScript)}'`;
   }
 
-  return 'opencode serve --hostname 0.0.0.0 --port $PORT';
+  const previewPort = devPreviewPort ?? 3000;
+  const escapedAppStartCommand = escapeForSingleQuotes(appStartCommand);
+  const dualProcessScript = [
+    'set -u',
+    resolveOpenCodeBinaryScript,
+    'opencode_pid=""',
+    'app_pid=""',
+    'cleanup() {',
+    '  if [ -n "$opencode_pid" ]; then',
+    '    kill "$opencode_pid" 2>/dev/null || true',
+    '  fi',
+    '  if [ -n "$app_pid" ]; then',
+    '    kill "$app_pid" 2>/dev/null || true',
+    '  fi',
+    '  wait "$opencode_pid" "$app_pid" 2>/dev/null || true',
+    '}',
+    'trap cleanup INT TERM EXIT',
+    `${openCodeServeCommand} &`,
+    'opencode_pid=$!',
+    `PORT=${previewPort} sh -lc '${escapedAppStartCommand}' &`,
+    'app_pid=$!',
+    'exit_code=0',
+    'while kill -0 "$opencode_pid" 2>/dev/null && kill -0 "$app_pid" 2>/dev/null; do',
+    '  sleep 1',
+    'done',
+    'if ! kill -0 "$opencode_pid" 2>/dev/null; then',
+    '  wait "$opencode_pid" || exit_code=$?',
+    'else',
+    '  wait "$app_pid" || exit_code=$?',
+    'fi',
+    'exit "$exit_code"',
+  ].join('\n');
+  return `sh -lc '${escapeForSingleQuotes(dualProcessScript)}'`;
 }
 
 function isDevServiceCandidate(service: AskewStackService) {
@@ -209,6 +275,7 @@ function isDevServiceCandidate(service: AskewStackService) {
     service.devPath ||
     service.devInstallCommand ||
     service.devStartDevCommand ||
+    service.devPreviewPort !== undefined ||
     service.language,
   );
 }
@@ -219,4 +286,8 @@ function normalizeDevAgent(agent: string | undefined) {
   }
 
   return agent.trim().toLowerCase();
+}
+
+function escapeForSingleQuotes(input: string) {
+  return input.replaceAll("'", `'"'"'`);
 }

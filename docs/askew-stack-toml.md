@@ -50,7 +50,8 @@ Common keys:
 - `language` (optional): Runtime/language hint (for example `node`, `python`, `go`).
 - `dev.path` (optional): Working directory relative to repo root.
 - `dev.install_command` (optional): Command to install dependencies.
-- `dev.start_dev_command` (optional): Command to start the dev server. If omitted, Askew bootstraps a default OpenCode start command.
+- `dev.start_dev_command` (optional): Command to start your app dev server (for example `npm start` or `pnpm dev`).
+- `dev.preview_port` (optional): Port for your app dev server public preview URL. If omitted and `dev.start_dev_command` is set, Askew defaults to `3000`.
 - `dev.agent` (optional, legacy): If set, it must be `opencode`.
 
 `kind = "container"`:
@@ -73,11 +74,14 @@ Dev-run mode rule:
 - If a service is intended to run as the active dev service, all `dev.*` runtime keys are required:
   - `dev.path`
   - `dev.install_command`
-  - `dev.start_dev_command` (optional override; Askew auto-configures this when omitted)
+  - `dev.start_dev_command` (optional app process; Askew still runs OpenCode even when omitted)
 - If multiple services are dev-capable (have dev runtime metadata), the stack creation UI lets you choose which one to use as the dev service.
-- Askew applies `dev.install_command` as the Railway build command and `dev.start_dev_command` as the Railway start command for the selected dev service.
+- Askew applies `dev.install_command` as the Railway build command.
+- Askew sets the Railway start command to a process supervisor that runs:
+  - `opencode serve --hostname 0.0.0.0 --port $PORT`
+  - and, when configured, your app command from `dev.start_dev_command` on `dev.preview_port` (default `3000`)
 - Only `dev.agent = "opencode"` is supported.
-- Askew bootstraps OpenCode automatically during build (`curl -fsSL https://raw.githubusercontent.com/opencode-ai/opencode/refs/heads/main/install | bash`).
+- Askew bootstraps OpenCode automatically during build (`curl -fsSL https://opencode.ai/install | bash -s -- --no-modify-path`).
 - Askew sets `OPENCODE_HOST=0.0.0.0` and `OPENCODE_PUBLIC_URL` on the dev service for remote/local connectivity.
 
 Node + OpenCode Dockerfile example:
@@ -88,7 +92,7 @@ FROM node:22-bookworm-slim
 WORKDIR /workspace
 
 # Install OpenCode
-RUN curl -fsSL https://raw.githubusercontent.com/opencode-ai/opencode/refs/heads/main/install | bash
+RUN curl -fsSL https://opencode.ai/install | bash -s -- --no-modify-path
 
 # Optional: install repo deps during image build
 # COPY package.json pnpm-lock.yaml ./
@@ -103,10 +107,12 @@ Repository template:
 
 Connecting From Local
 
-1. Set your selected dev service start command to bind externally on Railway, for example:
-   - (optional override) `dev.start_dev_command = "opencode serve --hostname 0.0.0.0 --port $PORT"`
+1. Configure your selected dev service:
+   - `dev.start_dev_command` for your app process (optional)
+   - `dev.preview_port` for app preview URL target port (optional; defaults to `3000` when app command exists)
 2. Deploy the stack and select that dev service in the stack form.
-3. Read `OPENCODE_PUBLIC_URL` from the dev service variables and connect your local client/server to that URL.
+3. Use the OpenCode URL to attach your local OpenCode app/CLI.
+4. If `dev.start_dev_command` is configured, use the Preview URL to open the app in your browser.
 
 ## Relationships (Preferred: Inline)
 
@@ -166,7 +172,7 @@ Prefer inline relationships in new files.
 Before committing a TOML change, verify:
 
 1. `name` exists at top level.
-2. At least one container service has dev runtime metadata (`dev.path`, `dev.install_command`, `dev.start_dev_command`, or `language`).
+2. At least one container service has dev runtime metadata (`dev.path`, `dev.install_command`, `dev.start_dev_command`, `dev.preview_port`, or `language`).
 3. The selected dev service may optionally define `dev.start_dev_command` (Askew auto-configures a default when omitted).
 4. If dev-run mode is intended, `dev.path` and `dev.install_command` are present.
 5. Every container service has `image` or `dockerfile`.
@@ -187,6 +193,8 @@ language = "node"
 dockerfile = "docker/dev-server-node-opencode.Dockerfile"
 dev.path = "."
 dev.install_command = "pnpm install"
+dev.start_dev_command = "pnpm dev"
+dev.preview_port = 3000
 
 [[services]]
 name = "web"

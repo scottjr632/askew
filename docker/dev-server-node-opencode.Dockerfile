@@ -9,11 +9,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   curl \
   git \
   openssh-client \
+  tar \
   && rm -rf /var/lib/apt/lists/*
 
 # Enable pnpm/yarn via corepack and install OpenCode.
 RUN corepack enable \
-  && curl -fsSL https://raw.githubusercontent.com/opencode-ai/opencode/refs/heads/main/install | bash
+  && curl -fsSL https://opencode.ai/install | bash -s -- --no-modify-path \
+  && ln -sf /root/.opencode/bin/opencode /usr/local/bin/opencode
 
 # Railway build/start commands come from:
 # - dev.install_command (build command)

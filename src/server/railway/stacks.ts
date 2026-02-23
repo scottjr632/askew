@@ -59,6 +59,7 @@ const stacksRailwayEnvironmentDetails = graphql`
               serviceDomains {
                 domain
                 syncStatus
+                targetPort
               }
             }
             latestDeployment {
@@ -213,6 +214,7 @@ export async function getRailwayEnvironmentDetails(input: {
         serviceDomains: edge.node.domains.serviceDomains.map((domain) => ({
           domain: domain.domain,
           syncStatus: domain.syncStatus,
+          targetPort: domain.targetPort ?? null,
         })),
         latestDeployment: edge.node.latestDeployment
           ? {

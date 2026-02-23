@@ -18,6 +18,7 @@ export interface AskewStackService {
   devPath?: string;
   devInstallCommand?: string;
   devStartDevCommand?: string;
+  devPreviewPort?: number;
   devAgent?: string;
 }
 
@@ -555,6 +556,23 @@ function buildContainerServiceDefinition(
     configuredRootDirectory ?? inferRootDirectoryFromDockerfile(dockerfile),
   );
 
+  const devStartDevCommand =
+    service['dev.start_dev_command'] ??
+    service.dev_start_dev_command ??
+    service.start_dev_command;
+  const configuredDevPreviewPort =
+    service['dev.preview_port'] ?? service.dev_preview_port;
+  const devPreviewPort = parseDevPreviewPort(
+    serviceName,
+    configuredDevPreviewPort,
+  );
+
+  if (!isNonEmptyString(devStartDevCommand) && devPreviewPort !== undefined) {
+    throw new Error(
+      `Service "${serviceName}" defines dev.preview_port but is missing dev.start_dev_command.`,
+    );
+  }
+
   return {
     kind,
     name: serviceName,
@@ -568,10 +586,10 @@ function buildContainerServiceDefinition(
       service['dev.install_command'] ??
       service.dev_install_command ??
       service.install_command,
-    devStartDevCommand:
-      service['dev.start_dev_command'] ??
-      service.dev_start_dev_command ??
-      service.start_dev_command,
+    devStartDevCommand,
+    devPreviewPort: isNonEmptyString(devStartDevCommand)
+      ? (devPreviewPort ?? 3000)
+      : undefined,
     devAgent: normalizeDevAgent(
       serviceName,
       service['dev.agent'] ?? service.dev_agent ?? service.agent,
@@ -664,6 +682,31 @@ function parseInlineServiceRelationships(
   }
 
   return relationships;
+}
+
+function parseDevPreviewPort(
+  serviceName: string,
+  input: string | undefined,
+): number | undefined {
+  if (!isNonEmptyString(input)) {
+    return undefined;
+  }
+
+  const normalized = input.trim();
+  if (!/^\d+$/.test(normalized)) {
+    throw new Error(
+      `Service "${serviceName}" has invalid dev.preview_port "${input}". Use an integer between 1 and 65535.`,
+    );
+  }
+
+  const port = Number.parseInt(normalized, 10);
+  if (port < 1 || port > 65535) {
+    throw new Error(
+      `Service "${serviceName}" has invalid dev.preview_port "${input}". Use an integer between 1 and 65535.`,
+    );
+  }
+
+  return port;
 }
 
 function normalizeServiceKind(

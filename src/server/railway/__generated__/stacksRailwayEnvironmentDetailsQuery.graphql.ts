@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<f66591c4501e523a9edae43aa7449665>>
+ * @generated SignedSource<<5d12bc6efe894ac67981a9ff46ef72a8>>
  * @lightSyntaxTransform
  * @nogrep
  */
@@ -27,6 +27,7 @@ export type stacksRailwayEnvironmentDetailsQuery$data = {
             readonly serviceDomains: ReadonlyArray<{
               readonly domain: string;
               readonly syncStatus: ServiceDomainSyncStatus;
+              readonly targetPort: number | null | undefined;
             }>;
           };
           readonly latestDeployment: {
@@ -136,10 +137,17 @@ v10 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "status",
+  "name": "targetPort",
   "storageKey": null
 },
 v11 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "status",
+  "storageKey": null
+},
+v12 = {
   "alias": null,
   "args": null,
   "concreteType": "Deployment",
@@ -148,7 +156,7 @@ v11 = {
   "plural": false,
   "selections": [
     (v2/*: any*/),
-    (v10/*: any*/),
+    (v11/*: any*/),
     {
       "alias": null,
       "args": null,
@@ -165,7 +173,7 @@ v11 = {
       "plural": true,
       "selections": [
         (v2/*: any*/),
-        (v10/*: any*/)
+        (v11/*: any*/)
       ],
       "storageKey": null
     }
@@ -233,14 +241,15 @@ return {
                             "plural": true,
                             "selections": [
                               (v8/*: any*/),
-                              (v9/*: any*/)
+                              (v9/*: any*/),
+                              (v10/*: any*/)
                             ],
                             "storageKey": null
                           }
                         ],
                         "storageKey": null
                       },
-                      (v11/*: any*/)
+                      (v12/*: any*/)
                     ],
                     "storageKey": null
                   }
@@ -318,6 +327,7 @@ return {
                             "selections": [
                               (v8/*: any*/),
                               (v9/*: any*/),
+                              (v10/*: any*/),
                               (v2/*: any*/)
                             ],
                             "storageKey": null
@@ -325,7 +335,7 @@ return {
                         ],
                         "storageKey": null
                       },
-                      (v11/*: any*/),
+                      (v12/*: any*/),
                       (v2/*: any*/)
                     ],
                     "storageKey": null
@@ -342,16 +352,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "d727c142839eb11471f0f9b7afef4a44",
+    "cacheID": "5e3d57368a8ca874671dc1fdd3196a7c",
     "id": null,
     "metadata": {},
     "name": "stacksRailwayEnvironmentDetailsQuery",
     "operationKind": "query",
-    "text": "query stacksRailwayEnvironmentDetailsQuery(\n  $environmentId: String!\n  $projectId: String!\n) {\n  environment(id: $environmentId, projectId: $projectId) {\n    id\n    name\n    serviceInstances(first: 100) {\n      edges {\n        node {\n          serviceId\n          serviceName\n          upstreamUrl\n          domains {\n            serviceDomains {\n              domain\n              syncStatus\n              id\n            }\n          }\n          latestDeployment {\n            id\n            status\n            url\n            instances {\n              id\n              status\n            }\n          }\n          id\n        }\n      }\n    }\n  }\n}\n"
+    "text": "query stacksRailwayEnvironmentDetailsQuery(\n  $environmentId: String!\n  $projectId: String!\n) {\n  environment(id: $environmentId, projectId: $projectId) {\n    id\n    name\n    serviceInstances(first: 100) {\n      edges {\n        node {\n          serviceId\n          serviceName\n          upstreamUrl\n          domains {\n            serviceDomains {\n              domain\n              syncStatus\n              targetPort\n              id\n            }\n          }\n          latestDeployment {\n            id\n            status\n            url\n            instances {\n              id\n              status\n            }\n          }\n          id\n        }\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "acdab92a6f0a920bd47f268fd0f6d3c7";
+(node as any).hash = "fb4caf3eb42be7756f6206ab315c4bb5";
 
 export default node;

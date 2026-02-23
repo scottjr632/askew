@@ -12,6 +12,7 @@ export const stacks = pgTable('stacks', {
   id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
   name: varchar({ length: 255 }).notNull(),
   devService: varchar({ length: 255 }),
+  devPreviewPort: integer(),
   agent: varchar({ length: 64 }),
   railwayEnvironmentID: varchar({ length: 64 }),
   railwayEnvironmentName: varchar({ length: 255 }),

@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button';
+import { Button } from '@/client/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Copy, ExternalLink, Globe, LoaderCircle } from 'lucide-react';
 import { useState } from 'react';

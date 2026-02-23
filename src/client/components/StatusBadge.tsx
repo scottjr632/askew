@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@/client/components/ui/badge';
 import { cn } from '@/lib/utils';
 
 export type StackStatus = 'ready' | 'provisioning' | 'stopped' | 'failed';

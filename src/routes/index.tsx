@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { getProjects } from '@/server/server-fns/projects';
-import CreateProjectPanel from '@/components/CreateProjectPanel';
-import ProjectsTable from '@/components/ProjectsTable';
-import { Button } from '@/components/ui/button';
+import CreateProjectPanel from '@/client/components/CreateProjectPanel';
+import ProjectsTable from '@/client/components/ProjectsTable';
+import { Button } from '@/client/components/ui/button';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 

@@ -7,17 +7,17 @@ This project uses shadcn components with a custom Askew theme. Use this guide fo
 ## Source of Truth
 
 - Shadcn config: `components.json`
-- Shared UI primitives: `src/components/ui/*`
-- Theme tokens and CSS variables: `src/styles.css`
-- Button API and variants: `src/components/ui/button.tsx`
+- Shared UI primitives: `src/client/components/ui/*`
+- Theme tokens and CSS variables: `src/client/styles.css`
+- Button API and variants: `src/client/components/ui/button.tsx`
 
 ---
 
 ## Rules
 
 - Use shadcn primitives before creating custom HTML elements.
-- Do not use raw `<button>` in feature components. Always use `<Button>` from `src/components/ui/button.tsx`.
-- Do not hardcode hex values. Use only tokens defined in `src/styles.css`.
+- Do not use raw `<button>` in feature components. Always use `<Button>` from `src/client/components/ui/button.tsx`.
+- Do not hardcode hex values. Use only tokens defined in `src/client/styles.css`.
 - Do not use raw Tailwind color scales (`rose-*`, `red-*`, `blue-*`, etc.) in feature components. Map them to Askew palette tokens or shadcn semantic variables first (see Color Tokens below).
 - Use `cn()` from `@/lib/utils` for all class composition.
 - If a style pattern appears in 2+ places, it belongs in a component variant or a shared primitive — not repeated `className` strings.
@@ -28,7 +28,7 @@ This project uses shadcn components with a custom Askew theme. Use this guide fo
 
 ## Shadcn Primitives in Use
 
-All primitives live in `src/components/ui/`. Install new ones with:
+All primitives live in `src/client/components/ui/`. Install new ones with:
 
 ```bash
 npx shadcn@latest add <component-name>
@@ -50,7 +50,7 @@ Exports defined in these files but not yet used anywhere: `CardHeader`, `CardTit
 
 ## Button Contract
 
-Always use `Button` from `src/components/ui/button.tsx`. The base class already includes `cursor-pointer` — do not re-add it at callsites.
+Always use `Button` from `src/client/components/ui/button.tsx`. The base class already includes `cursor-pointer` — do not re-add it at callsites.
 
 **Variants in use:**
 
@@ -71,7 +71,7 @@ Always use `Button` from `src/components/ui/button.tsx`. The base class already 
 **No variant patching at callsites:**
 
 - Avoid: `variant="outline"` + `className="border-... bg-... text-... hover:..."` to replace its visual contract.
-- Correct: add a dedicated variant (for example `outline-dark`) in `src/components/ui/button.tsx`, then use `variant="outline-dark"` where needed.
+- Correct: add a dedicated variant (for example `outline-dark`) in `src/client/components/ui/button.tsx`, then use `variant="outline-dark"` where needed.
 
 ---
 
@@ -149,7 +149,7 @@ className = 'text-xs text-dust-grey-500 font-mono truncate block';
 
 ## Presentational Sub-components
 
-### `DetectedField` (`src/components/CreateProjectPanel.tsx`)
+### `DetectedField` (`src/client/components/CreateProjectPanel.tsx`)
 
 A file-local component for displaying auto-detected read-only stack metadata (for example stack, dev service, and agent) during repo inspection. Use this pattern — not a raw `<Input readOnly>` — for any field the user cannot edit.
 
@@ -168,7 +168,7 @@ function DetectedField({ label, value }: { label: string; value: string }) {
 }
 ```
 
-### `StatusBadge` (`src/components/StatusBadge.tsx`)
+### `StatusBadge` (`src/client/components/StatusBadge.tsx`)
 
 Shared component for project/stack status display. Wraps `<Badge variant="outline">` with a color-keyed config for statuses: `ready`, `provisioning`, `stopped`, `failed`. Includes an animated pulse dot. Not yet wired to any view — add it to table rows and detail views as status data becomes available.
 
@@ -193,7 +193,7 @@ Loading spinners use `<LoaderCircle size={13} className="animate-spin" />`.
 
 ## Color Tokens
 
-The Askew palette is defined in `src/styles.css` under the first `@theme inline` block. Shadcn semantic variables are in `:root` / `.dark`. Always use these — never hardcode hex values or use raw Tailwind color scales in feature components.
+The Askew palette is defined in `src/client/styles.css` under the first `@theme inline` block. Shadcn semantic variables are in `:root` / `.dark`. Always use these — never hardcode hex values or use raw Tailwind color scales in feature components.
 
 ### `dust-grey` — surfaces, text, and borders
 
@@ -284,17 +284,17 @@ pnpm build
 Find raw `<button>` elements outside shadcn primitives:
 
 ```bash
-rg -n "<button\b" src --glob '!src/components/ui/*'
+rg -n "<button\b" src --glob '!src/client/components/ui/*'
 ```
 
 Find raw Tailwind color scales that should use Askew tokens:
 
 ```bash
-rg -n "text-red-|bg-red-|border-red-|text-rose-|bg-rose-|border-rose-|text-blue-|bg-blue-" src --glob '!src/components/ui/*'
+rg -n "text-red-|bg-red-|border-red-|text-rose-|bg-rose-|border-rose-|text-blue-|bg-blue-" src --glob '!src/client/components/ui/*'
 ```
 
 Find repeated CTA color classes that should be variants:
 
 ```bash
-rg -n "bg-pine-teal|text-pine-teal|hover:bg-pine-teal" src --glob '!src/components/ui/*'
+rg -n "bg-pine-teal|text-pine-teal|hover:bg-pine-teal" src --glob '!src/client/components/ui/*'
 ```

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Github, LoaderCircle } from 'lucide-react';
 import { createProject, inspectGitHubRepo } from '@/server/server-fns/projects';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Button } from '@/client/components/ui/button';
+import { Card, CardContent } from '@/client/components/ui/card';
+import { Input } from '@/client/components/ui/input';
+import { Label } from '@/client/components/ui/label';
 import { isNonEmptyString } from '@/lib/utils/isNonEmptyString';
 import { cn } from '@/lib/utils';
 

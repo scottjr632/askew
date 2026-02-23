@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { Layers } from 'lucide-react';
-import { buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/client/components/ui/button';
 
 export default function Header() {
   const navLinkClass = buttonVariants({

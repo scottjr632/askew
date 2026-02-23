@@ -1,7 +1,7 @@
 import type { getProjects } from '@/server/server-fns/projects';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/client/components/ui/button';
+import { Card, CardContent } from '@/client/components/ui/card';
+import { Skeleton } from '@/client/components/ui/skeleton';
 import { isNonEmptyArray } from '@/lib/utils/isNonEmptyArray';
 import {
   Table,
@@ -10,7 +10,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from '@/client/components/ui/table';
 import { Await, useNavigate } from '@tanstack/react-router';
 import { ChevronRight, Circle, Plus } from 'lucide-react';
 

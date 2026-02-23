@@ -29,8 +29,12 @@ import {
   getStackPreviewForProject,
   getStackRuntimeStatusesForProject,
   getStacksForProject,
+  restartStackServiceForProject,
+  shutdownAllStackServicesForProject,
+  shutdownStackServiceForProject,
 } from '@/server/server-fns/stacks';
 import { isNonEmptyArray } from '@/lib/utils/isNonEmptyArray';
+import { sleep } from '@/lib/utils/sleep';
 import { toErrorMessage } from '@/lib/utils/toErrorMessage';
 
 export const Route = createFileRoute('/projects/$projectId')({
@@ -177,6 +181,8 @@ function ProjectDetailPage() {
       stackStatus,
     ]),
   );
+  const restartingServiceIds = new Set(state.restartingServiceIds);
+  const shuttingDownServiceIds = new Set(state.shuttingDownServiceIds);
 
   const pollStackRuntimeStatuses = useCallback(async () => {
     if (!project || stackStatusPollInFlight.current) {
@@ -205,18 +211,21 @@ function ProjectDetailPage() {
   }, [project?.id]);
 
   useEffect(() => {
-    if (!hasProvisioningStacks) {
+    if (!project) {
       return;
     }
 
+    void pollStackRuntimeStatuses();
+
+    const pollIntervalMs = hasProvisioningStacks ? 4_000 : 30_000;
     const intervalId = window.setInterval(() => {
       void pollStackRuntimeStatuses();
-    }, 4_000);
+    }, pollIntervalMs);
 
     return () => {
       window.clearInterval(intervalId);
     };
-  }, [hasProvisioningStacks, pollStackRuntimeStatuses]);
+  }, [hasProvisioningStacks, pollStackRuntimeStatuses, project]);
 
   const effectiveSelectedEnvironmentId =
     state.selectedEnvironmentId &&
@@ -439,6 +448,134 @@ function ProjectDetailPage() {
     }
   }
 
+  async function onShutdownStackService(input: {
+    stackId: number;
+    serviceId: string;
+    serviceName: string;
+  }) {
+    if (!project) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Shutdown containers for service "${input.serviceName}"?`,
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    dispatch({
+      type: 'shutdownServiceStarted',
+      serviceId: input.serviceId,
+    });
+
+    try {
+      await shutdownStackServiceForProject({
+        data: {
+          projectId: project.id,
+          stackId: input.stackId,
+          serviceId: input.serviceId,
+        },
+      });
+      await sleep(1_000);
+      await pollStackRuntimeStatuses();
+    } catch (error) {
+      dispatch({
+        type: 'shutdownServiceFailed',
+        error: toErrorMessage(error),
+      });
+    } finally {
+      dispatch({
+        type: 'shutdownServiceFinished',
+        serviceId: input.serviceId,
+      });
+    }
+  }
+
+  async function onRestartStackService(input: {
+    stackId: number;
+    serviceId: string;
+    serviceName: string;
+  }) {
+    if (!project) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Restart service "${input.serviceName}"?`,
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    dispatch({
+      type: 'restartServiceStarted',
+      serviceId: input.serviceId,
+    });
+
+    try {
+      await restartStackServiceForProject({
+        data: {
+          projectId: project.id,
+          stackId: input.stackId,
+          serviceId: input.serviceId,
+        },
+      });
+      await pollStackRuntimeStatuses();
+    } catch (error) {
+      dispatch({
+        type: 'restartServiceFailed',
+        error: toErrorMessage(error),
+      });
+    } finally {
+      dispatch({
+        type: 'restartServiceFinished',
+        serviceId: input.serviceId,
+      });
+    }
+  }
+
+  async function onShutdownAllServicesForStack(input: {
+    stackId: number;
+    stackName: string;
+  }) {
+    if (!project) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Shutdown all containers in stack "${input.stackName}"?`,
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    dispatch({
+      type: 'shutdownAllServicesStarted',
+      stackId: input.stackId,
+    });
+
+    try {
+      await shutdownAllStackServicesForProject({
+        data: {
+          projectId: project.id,
+          stackId: input.stackId,
+        },
+      });
+      await sleep(1_000);
+      await pollStackRuntimeStatuses();
+    } catch (error) {
+      dispatch({
+        type: 'shutdownAllServicesFailed',
+        error: toErrorMessage(error),
+      });
+    } finally {
+      dispatch({
+        type: 'shutdownAllServicesFinished',
+      });
+    }
+  }
+
   return (
     <main className="max-w-5xl mx-auto px-6 py-10">
       <div className="mb-6">
@@ -562,11 +699,17 @@ function ProjectDetailPage() {
                 stackRuntimeStatusByStackId={stackRuntimeStatusByStackId}
                 projectRailwayProjectId={project.railwayProjectID}
                 deletingStackId={state.deletingStackId}
+                shuttingDownStackId={state.shuttingDownStackId}
                 publishingDomainStackId={state.publishingDomainStackId}
                 publicDomainUrlOverrides={state.publicDomainUrlOverrides}
+                restartingServiceIds={restartingServiceIds}
+                shuttingDownServiceIds={shuttingDownServiceIds}
                 deleteStackError={state.deleteStackError}
                 onDeleteStack={onDeleteStack}
                 onCreatePublicDomainForStack={onCreatePublicDomainForStack}
+                onShutdownAllServicesForStack={onShutdownAllServicesForStack}
+                onRestartStackService={onRestartStackService}
+                onShutdownStackService={onShutdownStackService}
               />
             </div>
           ) : null}

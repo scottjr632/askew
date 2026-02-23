@@ -7,6 +7,8 @@ import type {
 } from './__generated__/stacksCreateRailwayServiceMutation.graphql';
 import type { stacksDeployRailwayServiceMutation } from './__generated__/stacksDeployRailwayServiceMutation.graphql';
 import type { stacksDeleteRailwayEnvironmentMutation } from './__generated__/stacksDeleteRailwayEnvironmentMutation.graphql';
+import type { stacksRestartRailwayDeploymentMutation } from './__generated__/stacksRestartRailwayDeploymentMutation.graphql';
+import type { stacksStopRailwayDeploymentMutation } from './__generated__/stacksStopRailwayDeploymentMutation.graphql';
 import type { stacksRailwayEnvironmentDetailsQuery } from './__generated__/stacksRailwayEnvironmentDetailsQuery.graphql';
 import type { stacksRailwayEnvironmentsQuery } from './__generated__/stacksRailwayEnvironmentsQuery.graphql';
 import type { stacksRailwayTemplateQuery } from './__generated__/stacksRailwayTemplateQuery.graphql';
@@ -121,6 +123,18 @@ const stacksDeployRailwayService = graphql`
       environmentId: $environmentId
       serviceId: $serviceId
     )
+  }
+`;
+
+const stacksRestartRailwayDeployment = graphql`
+  mutation stacksRestartRailwayDeploymentMutation($deploymentId: String!) {
+    deploymentRestart(id: $deploymentId)
+  }
+`;
+
+const stacksStopRailwayDeployment = graphql`
+  mutation stacksStopRailwayDeploymentMutation($deploymentId: String!) {
+    deploymentStop(id: $deploymentId)
   }
 `;
 
@@ -321,6 +335,28 @@ export async function deployRailwayService(input: {
       serviceId: input.serviceId,
     },
   );
+}
+
+export async function restartRailwayDeployment(input: { deploymentId: string }) {
+  const data = await makeRailwayGraphQLRequest<stacksRestartRailwayDeploymentMutation>(
+    stacksRestartRailwayDeployment,
+    {
+      deploymentId: input.deploymentId,
+    },
+  );
+
+  return data.deploymentRestart;
+}
+
+export async function stopRailwayDeployment(input: { deploymentId: string }) {
+  const data = await makeRailwayGraphQLRequest<stacksStopRailwayDeploymentMutation>(
+    stacksStopRailwayDeployment,
+    {
+      deploymentId: input.deploymentId,
+    },
+  );
+
+  return data.deploymentStop;
 }
 
 export async function upsertRailwayServiceVariables(input: {

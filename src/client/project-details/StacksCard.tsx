@@ -20,18 +20,27 @@ export function StacksCard({
   stackRuntimeStatusByStackId,
   projectRailwayProjectId,
   deletingStackId,
+  shuttingDownStackId,
   publishingDomainStackId,
   publicDomainUrlOverrides,
+  restartingServiceIds,
+  shuttingDownServiceIds,
   deleteStackError,
   onDeleteStack,
   onCreatePublicDomainForStack,
+  onShutdownAllServicesForStack,
+  onRestartStackService,
+  onShutdownStackService,
 }: {
   stacks: ProjectDetailStack[];
   stackRuntimeStatusByStackId: Map<number, StackRuntimeStatus>;
   projectRailwayProjectId: string;
   deletingStackId: number | null;
+  shuttingDownStackId: number | null;
   publishingDomainStackId: number | null;
   publicDomainUrlOverrides: Partial<Record<number, StackDomainUrlOverride>>;
+  restartingServiceIds: Set<string>;
+  shuttingDownServiceIds: Set<string>;
   deleteStackError: string | null;
   onDeleteStack: (input: {
     stackId: number;
@@ -39,6 +48,20 @@ export function StacksCard({
     environmentName: string | null;
   }) => void;
   onCreatePublicDomainForStack: (stackId: number) => void;
+  onShutdownAllServicesForStack: (input: {
+    stackId: number;
+    stackName: string;
+  }) => void;
+  onRestartStackService: (input: {
+    stackId: number;
+    serviceId: string;
+    serviceName: string;
+  }) => void;
+  onShutdownStackService: (input: {
+    stackId: number;
+    serviceId: string;
+    serviceName: string;
+  }) => void;
 }) {
   return (
     <Card className="border-dust-grey-800 bg-dust-grey-900/40 py-0 shadow-none">
@@ -84,6 +107,25 @@ export function StacksCard({
                       ) : null}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline-dark"
+                        disabled={
+                          shuttingDownStackId === stack.id || Boolean(isProvisioning)
+                        }
+                        onClick={() =>
+                          onShutdownAllServicesForStack({
+                            stackId: stack.id,
+                            stackName: stack.name,
+                          })
+                        }
+                      >
+                        {shuttingDownStackId === stack.id ? (
+                          <LoaderCircle size={13} className="animate-spin" />
+                        ) : null}
+                        Shutdown all
+                      </Button>
                       {railwayEnvUrl ? (
                         <Button asChild size="xs" variant="outline-dark">
                           <a
@@ -163,7 +205,25 @@ export function StacksCard({
                         />
                       ) : null}
                       {stackRuntimeStatus.services.length ? (
-                        <ServiceRuntimeList services={stackRuntimeStatus.services} />
+                        <ServiceRuntimeList
+                          services={stackRuntimeStatus.services}
+                          restartingServiceIds={restartingServiceIds}
+                          shuttingDownServiceIds={shuttingDownServiceIds}
+                          onRestartService={(service) =>
+                            onRestartStackService({
+                              stackId: stack.id,
+                              serviceId: service.serviceId,
+                              serviceName: service.serviceName,
+                            })
+                          }
+                          onShutdownService={(service) =>
+                            onShutdownStackService({
+                              stackId: stack.id,
+                              serviceId: service.serviceId,
+                              serviceName: service.serviceName,
+                            })
+                          }
+                        />
                       ) : null}
                     </div>
                   ) : null}

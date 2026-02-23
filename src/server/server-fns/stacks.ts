@@ -36,6 +36,8 @@ import {
   getRailwayTemplate as getRailwayTemplateRequest,
   getRailwayWorkspaceIdForTemplateDeploy,
   listRailwayEnvironmentsForProject,
+  restartRailwayDeployment as restartRailwayDeploymentRequest,
+  stopRailwayDeployment as stopRailwayDeploymentRequest,
   templateDeployV2,
   updateRailwayServiceInstance as updateRailwayServiceInstanceRequest,
   upsertRailwayServiceVariables as upsertRailwayServiceVariablesRequest,
@@ -96,6 +98,23 @@ const deleteStackSchema = z.object({
 const createDevServerPublicDomainSchema = z.object({
   projectId: z.number().int().positive(),
   stackId: z.number().int().positive(),
+});
+
+const shutdownStackServiceSchema = z.object({
+  projectId: z.number().int().positive(),
+  stackId: z.number().int().positive(),
+  serviceId: z.string().trim().min(1),
+});
+
+const shutdownAllStackServicesSchema = z.object({
+  projectId: z.number().int().positive(),
+  stackId: z.number().int().positive(),
+});
+
+const restartStackServiceSchema = z.object({
+  projectId: z.number().int().positive(),
+  stackId: z.number().int().positive(),
+  serviceId: z.string().trim().min(1),
 });
 
 export const getStacksForProject = createServerFn({ method: 'GET' })
@@ -652,15 +671,15 @@ export const createDevServerPublicDomainForStack = createServerFn({
       );
     }
 
-    const stack = await db.query.stacks.findFirst({
-      where: and(
-        eq(stacks.id, data.stackId),
-        eq(stacks.projectId, data.projectId),
-      ),
-    });
-    if (!stack) {
-      throw new Error(`Stack ${data.stackId} not found.`);
-    }
+    const stack = nullthrows(
+      await db.query.stacks.findFirst({
+        where: and(
+          eq(stacks.id, data.stackId),
+          eq(stacks.projectId, data.projectId),
+        ),
+      }),
+      `Stack ${data.stackId} not found.`,
+    );
     if (!stack.railwayEnvironmentID || !stack.railwayDevServiceID) {
       throw new Error(
         'Stack is missing Railway environment or dev service metadata.',
@@ -697,6 +716,185 @@ export const createDevServerPublicDomainForStack = createServerFn({
     return {
       opencode: opencodeDomain,
       preview: previewDomain,
+    };
+  });
+
+export const shutdownStackServiceForProject = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => shutdownStackServiceSchema.parse(data))
+  .handler(async ({ data }) => {
+    const project = await getProjectOrThrow(data.projectId);
+    if (!project.railwayProjectID) {
+      throw new Error(
+        'This project does not have a Railway project attached yet.',
+      );
+    }
+
+    const stack = nullthrows(
+      await db.query.stacks.findFirst({
+        where: and(
+          eq(stacks.id, data.stackId),
+          eq(stacks.projectId, data.projectId),
+        ),
+      }),
+      `Stack ${data.stackId} not found.`,
+    );
+    if (!stack.railwayEnvironmentID) {
+      throw new Error('Stack is missing Railway environment metadata.');
+    }
+
+    const environment = await getRailwayEnvironmentDetails(
+      project.railwayProjectID,
+      stack.railwayEnvironmentID,
+    );
+    const service = nullthrows(
+      environment.serviceInstances.find(
+        (instance) => instance.serviceId === data.serviceId,
+      ),
+      `Service ${data.serviceId} was not found in this stack environment.`,
+    );
+    if (!service.latestDeployment?.id) {
+      throw new Error(
+        `Service "${service.serviceName}" has no deployment to stop.`,
+      );
+    }
+
+    const stopped = await stopRailwayDeployment(service.latestDeployment.id);
+    if (!stopped) {
+      throw new Error(
+        `Railway refused to stop the deployment for "${service.serviceName}".`,
+      );
+    }
+
+    return {
+      serviceId: service.serviceId,
+      serviceName: service.serviceName,
+      deploymentId: service.latestDeployment.id,
+      stopped,
+    };
+  });
+
+export const shutdownAllStackServicesForProject = createServerFn({
+  method: 'POST',
+})
+  .inputValidator((data: unknown) => shutdownAllStackServicesSchema.parse(data))
+  .handler(async ({ data }) => {
+    const project = await getProjectOrThrow(data.projectId);
+    if (!project.railwayProjectID) {
+      throw new Error(
+        'This project does not have a Railway project attached yet.',
+      );
+    }
+
+    const stack = nullthrows(
+      await db.query.stacks.findFirst({
+        where: and(
+          eq(stacks.id, data.stackId),
+          eq(stacks.projectId, data.projectId),
+        ),
+      }),
+      `Stack ${data.stackId} not found.`,
+    );
+    if (!stack.railwayEnvironmentID) {
+      throw new Error('Stack is missing Railway environment metadata.');
+    }
+
+    const environment = await getRailwayEnvironmentDetails(
+      project.railwayProjectID,
+      stack.railwayEnvironmentID,
+    );
+    const deploymentsToStop = environment.serviceInstances
+      .map((service) => ({
+        serviceId: service.serviceId,
+        serviceName: service.serviceName,
+        deploymentId: service.latestDeployment?.id ?? null,
+      }))
+      .filter(
+        (
+          service,
+        ): service is {
+          serviceId: string;
+          serviceName: string;
+          deploymentId: string;
+        } => Boolean(service.deploymentId),
+      );
+
+    if (!isNonEmptyArray(deploymentsToStop)) {
+      return {
+        stackId: stack.id,
+        stoppedCount: 0,
+      };
+    }
+
+    const stopResults = await Promise.all(
+      deploymentsToStop.map(async (deployment) => ({
+        ...deployment,
+        stopped: await stopRailwayDeployment(deployment.deploymentId),
+      })),
+    );
+
+    const rejectedStop = stopResults.find((result) => !result.stopped);
+    if (rejectedStop) {
+      throw new Error(
+        `Railway refused to stop the deployment for "${rejectedStop.serviceName}".`,
+      );
+    }
+
+    return {
+      stackId: stack.id,
+      stoppedCount: stopResults.length,
+    };
+  });
+
+export const restartStackServiceForProject = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => restartStackServiceSchema.parse(data))
+  .handler(async ({ data }) => {
+    const project = await getProjectOrThrow(data.projectId);
+    if (!project.railwayProjectID) {
+      throw new Error(
+        'This project does not have a Railway project attached yet.',
+      );
+    }
+
+    const stack = nullthrows(
+      await db.query.stacks.findFirst({
+        where: and(
+          eq(stacks.id, data.stackId),
+          eq(stacks.projectId, data.projectId),
+        ),
+      }),
+      `Stack ${data.stackId} not found.`,
+    );
+    if (!stack.railwayEnvironmentID) {
+      throw new Error('Stack is missing Railway environment metadata.');
+    }
+
+    const environment = await getRailwayEnvironmentDetails(
+      project.railwayProjectID,
+      stack.railwayEnvironmentID,
+    );
+    const service = nullthrows(
+      environment.serviceInstances.find(
+        (instance) => instance.serviceId === data.serviceId,
+      ),
+      `Service ${data.serviceId} was not found in this stack environment.`,
+    );
+
+    const deploymentId = nullthrows(
+      service.latestDeployment?.id,
+      `Service "${service.serviceName}" has no deployment to restart.`,
+    );
+    const restarted = await restartRailwayDeployment(deploymentId);
+    if (!restarted) {
+      throw new Error(
+        `Railway refused to restart the service "${service.serviceName}".`,
+      );
+    }
+
+    return {
+      serviceId: service.serviceId,
+      serviceName: service.serviceName,
+      deploymentId,
+      restarted,
     };
   });
 
@@ -765,6 +963,18 @@ async function createRailwayServiceDomain(input: {
   targetPort?: number;
 }) {
   return createRailwayServiceDomainRequest(input);
+}
+
+async function stopRailwayDeployment(deploymentId: string) {
+  return stopRailwayDeploymentRequest({
+    deploymentId,
+  });
+}
+
+async function restartRailwayDeployment(deploymentId: string) {
+  return restartRailwayDeploymentRequest({
+    deploymentId,
+  });
 }
 
 function matchesTargetPort(

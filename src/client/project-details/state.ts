@@ -20,8 +20,11 @@ export interface ProjectDetailState {
   failedStackStepId: StackCreationStepId | null;
   runningStackStepIndex: number;
   deletingStackId: number | null;
+  shuttingDownStackId: number | null;
   publishingDomainStackId: number | null;
   publicDomainUrlOverrides: Partial<Record<number, StackDomainUrlOverride>>;
+  restartingServiceIds: string[];
+  shuttingDownServiceIds: string[];
   deleteStackError: string | null;
   isCreateFormOpen: boolean;
   liveStackRuntimeStatuses: StackRuntimeStatus[];
@@ -50,6 +53,9 @@ type ProjectDetailAction =
   | { type: 'deleteStackStarted'; stackId: number }
   | { type: 'deleteStackFailed'; error: string }
   | { type: 'deleteStackFinished' }
+  | { type: 'shutdownAllServicesStarted'; stackId: number }
+  | { type: 'shutdownAllServicesFailed'; error: string }
+  | { type: 'shutdownAllServicesFinished' }
   | { type: 'createPublicDomainStarted'; stackId: number }
   | {
       type: 'createPublicDomainSucceeded';
@@ -58,7 +64,13 @@ type ProjectDetailAction =
       previewUrl: string | null;
     }
   | { type: 'createPublicDomainFailed'; error: string }
-  | { type: 'createPublicDomainFinished' };
+  | { type: 'createPublicDomainFinished' }
+  | { type: 'restartServiceStarted'; serviceId: string }
+  | { type: 'restartServiceFailed'; error: string }
+  | { type: 'restartServiceFinished'; serviceId: string }
+  | { type: 'shutdownServiceStarted'; serviceId: string }
+  | { type: 'shutdownServiceFailed'; error: string }
+  | { type: 'shutdownServiceFinished'; serviceId: string };
 
 const DEFAULT_PROJECT_DETAIL_STATE = {
   isCreatingRailwayProject: false,
@@ -70,8 +82,11 @@ const DEFAULT_PROJECT_DETAIL_STATE = {
   failedStackStepId: null,
   runningStackStepIndex: 0,
   deletingStackId: null,
+  shuttingDownStackId: null,
   publishingDomainStackId: null,
   publicDomainUrlOverrides: {},
+  restartingServiceIds: [],
+  shuttingDownServiceIds: [],
   deleteStackError: null,
   isCreateFormOpen: false,
 } satisfies Omit<
@@ -202,6 +217,22 @@ export function projectDetailReducer(
         ...state,
         deletingStackId: null,
       };
+    case 'shutdownAllServicesStarted':
+      return {
+        ...state,
+        deleteStackError: null,
+        shuttingDownStackId: action.stackId,
+      };
+    case 'shutdownAllServicesFailed':
+      return {
+        ...state,
+        deleteStackError: action.error,
+      };
+    case 'shutdownAllServicesFinished':
+      return {
+        ...state,
+        shuttingDownStackId: null,
+      };
     case 'createPublicDomainStarted':
       return {
         ...state,
@@ -228,6 +259,50 @@ export function projectDetailReducer(
       return {
         ...state,
         publishingDomainStackId: null,
+      };
+    case 'restartServiceStarted':
+      return {
+        ...state,
+        deleteStackError: null,
+        restartingServiceIds: state.restartingServiceIds.includes(
+          action.serviceId,
+        )
+          ? state.restartingServiceIds
+          : [...state.restartingServiceIds, action.serviceId],
+      };
+    case 'restartServiceFailed':
+      return {
+        ...state,
+        deleteStackError: action.error,
+      };
+    case 'restartServiceFinished':
+      return {
+        ...state,
+        restartingServiceIds: state.restartingServiceIds.filter(
+          (serviceId) => serviceId !== action.serviceId,
+        ),
+      };
+    case 'shutdownServiceStarted':
+      return {
+        ...state,
+        deleteStackError: null,
+        shuttingDownServiceIds: state.shuttingDownServiceIds.includes(
+          action.serviceId,
+        )
+          ? state.shuttingDownServiceIds
+          : [...state.shuttingDownServiceIds, action.serviceId],
+      };
+    case 'shutdownServiceFailed':
+      return {
+        ...state,
+        deleteStackError: action.error,
+      };
+    case 'shutdownServiceFinished':
+      return {
+        ...state,
+        shuttingDownServiceIds: state.shuttingDownServiceIds.filter(
+          (serviceId) => serviceId !== action.serviceId,
+        ),
       };
     default:
       return state;

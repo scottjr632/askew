@@ -26,6 +26,8 @@ const buttonVariants = cva(
           'text-dust-grey-100 bg-dust-grey-900 hover:bg-dust-grey-900 shadow-none',
         ghost:
           'hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50',
+        'ghost-dark':
+          'text-dust-grey-500 hover:bg-dust-grey-800 hover:text-dust-grey-200 shadow-none',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {

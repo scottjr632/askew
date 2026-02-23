@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Github, LoaderCircle } from 'lucide-react';
 import { createProject, inspectGitHubRepo } from '@/server/server-fns/projects';
 import { Button } from '@/client/components/ui/button';
@@ -30,28 +30,28 @@ export default function CreateProjectPanel({
   const [isInspecting, setIsInspecting] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const requestIdRef = useRef(0);
+  const inspectTimerRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    if (!open) {
+  if (!open) {
+    return null;
+  }
+
+  function clearInspectTimer() {
+    if (inspectTimerRef.current === null) {
       return;
     }
 
-    const suggestedName = getRepoName(githubRepo);
-    if (
-      isNonEmptyString(suggestedName) &&
-      (!nameWasEdited || !isNonEmptyString(name.trim()))
-    ) {
-      setName(suggestedName);
-    }
-  }, [githubRepo, nameWasEdited, name, open]);
+    window.clearTimeout(inspectTimerRef.current);
+    inspectTimerRef.current = null;
+  }
 
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
+  function scheduleRepoInspection(nextGithubRepo: string) {
+    const repoInput = nextGithubRepo.trim();
 
-    const repoInput = githubRepo.trim();
+    clearInspectTimer();
+
     if (!isNonEmptyString(repoInput)) {
+      requestIdRef.current += 1;
       setInspection(null);
       setInspectError(null);
       setIsInspecting(false);
@@ -59,6 +59,7 @@ export default function CreateProjectPanel({
     }
 
     if (!looksLikeGitHubRepo(repoInput)) {
+      requestIdRef.current += 1;
       setInspection(null);
       setInspectError('Use owner/repo or a github.com URL.');
       setIsInspecting(false);
@@ -70,7 +71,7 @@ export default function CreateProjectPanel({
     setInspectError(null);
     setSubmitError(null);
 
-    const timer = setTimeout(async () => {
+    inspectTimerRef.current = window.setTimeout(async () => {
       try {
         const result = await inspectGitHubRepo({
           data: {
@@ -96,14 +97,19 @@ export default function CreateProjectPanel({
         }
       }
     }, 350);
+  }
 
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [githubRepo, open]);
+  function onGithubRepoChange(value: string) {
+    setGithubRepo(value);
+    scheduleRepoInspection(value);
 
-  if (!open) {
-    return null;
+    const suggestedName = getRepoName(value);
+    if (
+      isNonEmptyString(suggestedName) &&
+      (!nameWasEdited || !isNonEmptyString(name.trim()))
+    ) {
+      setName(suggestedName);
+    }
   }
 
   async function onSubmit(event: React.SubmitEvent<HTMLFormElement>) {
@@ -141,6 +147,7 @@ export default function CreateProjectPanel({
   }
 
   function resetForm() {
+    clearInspectTimer();
     setGithubRepo('');
     setName('');
     setNameWasEdited(false);
@@ -186,7 +193,7 @@ export default function CreateProjectPanel({
                 placeholder="owner/repo or github.com URL"
                 autoComplete="off"
                 autoFocus
-                onChange={(event) => setGithubRepo(event.target.value)}
+                onChange={(event) => onGithubRepoChange(event.target.value)}
               />
             </div>
             <div className="space-y-1.5">

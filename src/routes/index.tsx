@@ -11,10 +11,10 @@ export const Route = createFileRoute('/')({
     const projects = getProjects();
     return { projects };
   },
-  component: StacksPage,
+  component: ProjectsPage,
 });
 
-function StacksPage() {
+function ProjectsPage() {
   const router = useRouter();
 
   const { projects } = Route.useLoaderData();

@@ -323,21 +323,19 @@ function EndpointRow({
           <Button
             type="button"
             size="icon-xs"
-            variant="ghost"
+            variant="ghost-dark"
             onClick={() => onCopy(url)}
             title={`Copy ${label} URL`}
-            className="text-dust-grey-500 hover:text-dust-grey-200"
           >
             <Copy size={11} />
           </Button>
         )}
-        <Button asChild size="icon-xs" variant="ghost">
+        <Button asChild size="icon-xs" variant="ghost-dark">
           <a
             href={url}
             target="_blank"
             rel="noreferrer"
             title={`Open ${label.toLowerCase()}`}
-            className="text-dust-grey-500 hover:text-dust-grey-200"
           >
             <ExternalLink size={11} />
           </a>
@@ -374,10 +372,10 @@ function CopyableField({
         <Button
           type="button"
           size="icon-xs"
-          variant="ghost"
+          variant="ghost-dark"
           onClick={onCopy}
           title={`Copy ${label.toLowerCase()} command`}
-          className="shrink-0 text-dust-grey-500 hover:text-dust-grey-200"
+          className="shrink-0"
         >
           <Copy size={11} />
         </Button>
